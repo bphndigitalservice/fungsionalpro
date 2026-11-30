@@ -15,6 +15,7 @@ use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms;
+use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -44,6 +45,21 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
     use HasPageShield, HasUnsavedDataChangesAlert, InteractsWithFormActions, InteractsWithForms, InteractsWithInfolists;
 
     protected static string $view = 'filament.pages.client-profile-page';
+
+    /**
+     * FileUpload field paths stored inside `clients.profile_draft_data`.
+     *
+     * @var list<array{0: string, 1: string}>
+     */
+    private const DRAFT_FILE_UPLOAD_PATHS = [
+        ['identity', 'photo'],
+        ['education', 'certificate'],
+        ['detail', 'file_employee_card'],
+        ['detail', 'sk_cpns_file'],
+        ['detail', 'sk_pns_file'],
+        ['detail', 'sk_latest_jf_file'],
+        ['detail', 'sk_latest_grade_file'],
+    ];
 
     public static ?Client $record;
 
@@ -130,11 +146,47 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
         $data = $this->resolveRecord();
 
         if (static::$record?->is_profile_draft && filled(static::$record->profile_draft_data)) {
-            $data = array_replace_recursive($data, static::$record->profile_draft_data);
+            $draftData = $this->sanitizeDraftData(static::$record->profile_draft_data, stripNullFiles: true);
+            $data = array_replace_recursive($data, $draftData);
         }
 
         $data = $this->mutateDataBeforeFill($data);
         $this->form->fill($data);
+    }
+
+    /**
+     * Normalize FileUpload entries in profile draft payloads so unpersisted
+     * TemporaryUploadedFile objects (which JSON-encode to `{}` / `[]`) never
+     * break Filament's BaseFileUpload hydration.
+     */
+    protected function sanitizeDraftData(array $draftData, bool $stripNullFiles = false): array
+    {
+        foreach (self::DRAFT_FILE_UPLOAD_PATHS as [$group, $field]) {
+            if (! isset($draftData[$group]) || ! is_array($draftData[$group]) || ! array_key_exists($field, $draftData[$group])) {
+                continue;
+            }
+
+            $value = $draftData[$group][$field];
+            $normalized = null;
+
+            if (is_string($value) && trim($value) !== '') {
+                $normalized = $value;
+            } elseif (is_array($value)) {
+                $strings = array_values(array_filter(
+                    $value,
+                    static fn (mixed $item): bool => is_string($item) && trim($item) !== '',
+                ));
+                $normalized = $strings[0] ?? null;
+            }
+
+            if ($normalized === null && $stripNullFiles) {
+                unset($draftData[$group][$field]);
+            } else {
+                $draftData[$group][$field] = $normalized;
+            }
+        }
+
+        return $draftData;
     }
 
     protected function resolveRecord(): array
@@ -178,7 +230,13 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
         try {
             $this->beginDatabaseTransaction();
 
-            $data = $this->form->getRawState();
+            foreach ($this->form->getFlatComponents(withHidden: true) as $component) {
+                if ($component instanceof BaseFileUpload) {
+                    $component->saveUploadedFiles();
+                }
+            }
+
+            $data = $this->sanitizeDraftData($this->form->getRawState());
 
             if (is_null($this->getRecord())) {
                 static::$record = Client::create([
