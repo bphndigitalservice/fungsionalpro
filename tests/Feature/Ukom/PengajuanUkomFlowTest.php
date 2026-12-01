@@ -175,6 +175,40 @@ class PengajuanUkomFlowTest extends TestCase
             ->assertHasErrors();
     }
 
+    public function test_unverified_penyuluh_client_still_cannot_submit_ukom(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(SystemRole::Client->value);
+
+        $client = Client::create([
+            'user_id' => $user->id,
+            'c_role_id' => $this->ph->id,
+            'nip' => fake()->unique()->numerify('##################'),
+            'type' => ClientCluster::Central,
+            'agency_type' => RegDepartment::class,
+            'agency_id' => $this->department->id,
+        ]);
+
+        $client->forceFill([
+            'is_verified' => Verified::Unverified,
+            'verified_at' => null,
+        ])->save();
+
+        $client->identity()->update(['photo' => 'clients/photo.jpg']);
+
+        config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => [(int) $this->ph->id]]);
+
+        $this->actingAs($user->fresh());
+
+        $this->assertTrue(PengajuanUkomPage::shouldRegisterNavigation());
+        $this->assertFalse(UkomApplication::clientMaySubmit());
+
+        Livewire::test(PengajuanUkomPage::class)
+            ->assertSuccessful()
+            ->call('submit')
+            ->assertHasErrors();
+    }
+
     public function test_verified_client_can_open_pengajuan_without_draft(): void
     {
         $this->actingAsClient(Verified::Verified);

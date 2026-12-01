@@ -29,12 +29,15 @@ class AngkaKreditVerificationGateTest extends TestCase
         Role::findOrCreate(SystemRole::SuperAdmin->value, 'web');
     }
 
-    protected function actingAsClient(Verified $verified, bool $withPhoto = true): User
-    {
+    protected function actingAsClient(
+        Verified $verified,
+        bool $withPhoto = true,
+        string $roleName = 'Analis Hukum',
+    ): User {
         $user = User::factory()->create();
         $user->assignRole(SystemRole::Client->value);
 
-        $role = CRole::create(['role_name' => 'Analis Hukum', 'active' => true]);
+        $role = CRole::create(['role_name' => $roleName, 'active' => true]);
 
         $client = Client::create([
             'user_id' => $user->id,
@@ -49,6 +52,10 @@ class AngkaKreditVerificationGateTest extends TestCase
             'is_verified' => $verified,
             'verified_at' => $verified === Verified::Verified ? now() : null,
         ])->save();
+
+        if ($roleName === 'Penyuluh Hukum') {
+            config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => [(int) $role->id]]);
+        }
 
         if ($withPhoto) {
             $client->identity()->update([
@@ -106,6 +113,15 @@ class AngkaKreditVerificationGateTest extends TestCase
     public function test_verified_client_with_photo_can_register_angka_kredit_nav(): void
     {
         $this->actingAsClient(Verified::Verified, withPhoto: true);
+        $this->grantPointPagePermissions();
+
+        $this->assertTrue(ClientPointList::shouldRegisterNavigation());
+        $this->assertTrue(ClientPointCreate::shouldRegisterNavigation());
+    }
+
+    public function test_unverified_penyuluh_with_photo_can_access_angka_kredit_nav(): void
+    {
+        $this->actingAsClient(Verified::Unverified, withPhoto: true, roleName: 'Penyuluh Hukum');
         $this->grantPointPagePermissions();
 
         $this->assertTrue(ClientPointList::shouldRegisterNavigation());
