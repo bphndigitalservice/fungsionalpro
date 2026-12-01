@@ -19,4 +19,10 @@ return [
             'pak_files' => 'pak-files',
         ],
     ],
+
+    // Client menu verification gate: c_role_id values that may open
+    // verified-only menus without clients.is_verified. Empty = all roles need verify.
+    'client_menu' => [
+        'skip_verification_c_role_ids' => [2],
+    ],
 ];

@@ -28,12 +28,14 @@ class ClientMenuAccessHelpersTest extends TestCase
         Role::findOrCreate(SystemRole::Admin->value, 'web');
     }
 
-    protected function makeClientUser(Verified $verified = Verified::Unverified): array
-    {
+    protected function makeClientUser(
+        Verified $verified = Verified::Unverified,
+        string $roleName = 'Analis Hukum',
+    ): array {
         $user = User::factory()->create();
         $user->assignRole(SystemRole::Client->value);
 
-        $role = CRole::create(['role_name' => 'Analis Hukum', 'active' => true]);
+        $role = CRole::create(['role_name' => $roleName, 'active' => true]);
 
         $client = Client::create([
             'user_id' => $user->id,
@@ -86,6 +88,33 @@ class ClientMenuAccessHelpersTest extends TestCase
     public function test_unverified_client_may_not_access_verified_menu_items(): void
     {
         [$user, $client] = $this->makeClientUser(Verified::Unverified);
+
+        $this->assertFalse(ClientMenuAccess::clientMayAccessVerifiedClientMenuItem($user, $client));
+    }
+
+    public function test_unverified_penyuluh_hukum_may_access_verified_menu_items(): void
+    {
+        [$user, $client] = $this->makeClientUser(Verified::Unverified, 'Penyuluh Hukum');
+
+        config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => [(int) $client->c_role_id]]);
+
+        $this->assertTrue(ClientMenuAccess::clientMayAccessVerifiedClientMenuItem($user, $client));
+    }
+
+    public function test_unverified_analis_hukum_still_may_not_access_verified_menu_items(): void
+    {
+        [$user, $client] = $this->makeClientUser(Verified::Unverified, 'Analis Hukum');
+
+        config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => [2]]);
+
+        $this->assertFalse(ClientMenuAccess::clientMayAccessVerifiedClientMenuItem($user, $client));
+    }
+
+    public function test_empty_skip_list_restores_verification_requirement_for_penyuluh(): void
+    {
+        [$user, $client] = $this->makeClientUser(Verified::Unverified, 'Penyuluh Hukum');
+
+        config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => []]);
 
         $this->assertFalse(ClientMenuAccess::clientMayAccessVerifiedClientMenuItem($user, $client));
     }

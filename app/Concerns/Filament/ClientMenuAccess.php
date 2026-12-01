@@ -39,7 +39,26 @@ final class ClientMenuAccess
             return true;
         }
 
-        return static::clientProfileIsVerified($client ?? $user->client);
+        $client ??= $user->client;
+
+        if (static::clientRoleSkipsVerification($client)) {
+            return true;
+        }
+
+        return static::clientProfileIsVerified($client);
+    }
+
+    public static function clientRoleSkipsVerification(?Client $client = null): bool
+    {
+        $client ??= Client::current();
+
+        if ($client === null || $client->c_role_id === null) {
+            return false;
+        }
+
+        $skipIds = array_map('intval', config('fungsional-pro.client_menu.skip_verification_c_role_ids', []));
+
+        return in_array((int) $client->c_role_id, $skipIds, true);
     }
 
     public static function userMayAccessSuperAdminClientMenuItem(?User $user = null): bool
