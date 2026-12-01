@@ -10,6 +10,7 @@ use App\Exceptions\ExceedMaxPointSubmission;
 use App\Filament\Pages\Client\ClientProfilePage;
 use App\Models\Client;
 use App\Models\ClientPointSubmission;
+use App\Support\Skp2akConversions;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -20,7 +21,7 @@ use Filament\Forms\Components\Fieldset;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Group;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -141,8 +142,24 @@ class ClientPointCreate extends Page implements HasForms, HasInfolists
     protected function mutateDataBeforeSubmit(array $data): array
     {
         $data = $this->injectCurrentUser($data);
+        $data = $this->setInitialSubmissionStatus($data);
 
-        return $this->setInitialSubmissionStatus($data);
+        return static::normalizeSkp2akConversionPayload($data);
+    }
+
+    public static function normalizeSkp2akConversionPayload(array $data): array
+    {
+        $type = $data['submission_type'] ?? null;
+        $isStart = $type === PointSubmissionPeriod::StartFrom2023
+            || $type === PointSubmissionPeriod::StartFrom2023->value;
+
+        $data['x_skp2ak_conversions'] = $isStart
+            ? Skp2akConversions::normalize(is_array($data['x_skp2ak_conversions'] ?? null) ? $data['x_skp2ak_conversions'] : [])
+            : null;
+
+        unset($data['x_skp2ak_number'], $data['x_skp2ak_point']);
+
+        return $data;
     }
 
     protected function injectCurrentUser(array $data): array
@@ -250,25 +267,46 @@ class ClientPointCreate extends Page implements HasForms, HasInfolists
 
     public static function getSKP2AKConversionForm(): Field|Component
     {
-        return
-            Fieldset::make()
-                ->label('Konversi Kinerja (SKP) ke Angka Kredit')
-                ->schema([
-                    TextInput::make('x_skp2ak_number')
-                        ->label(__('Nomor Konversi Predikat Kinerja'))
-                        ->required(fn (Get $get) => static::isStartFrom2023($get)),
+        return Fieldset::make()
+            ->label('Konversi Kinerja (SKP) ke Angka Kredit')
+            ->schema([
+                Repeater::make('x_skp2ak_conversions')
+                    ->hiddenLabel()
+                    ->schema([
+                        TextInput::make('number')
+                            ->label(__('Nomor Konversi Predikat Kinerja'))
+                            ->required(fn (Get $get) => filled($get('point'))),
+                        TextInput::make('point')
+                            ->label(__('Nilai Angka Kredit Hasil Konversi'))
+                            ->numeric()
+                            ->required(fn (Get $get) => filled($get('number'))),
+                    ])
+                    ->defaultItems(1)
+                    ->addActionLabel('Tambah Konversi AK')
+                    ->reorderable(false)
+                    ->dehydrateStateUsing(fn ($state) => Skp2akConversions::normalize(is_array($state) ? $state : []))
+                    ->rules([
+                        fn (Get $get) => function (string $attribute, $value, $fail) use ($get) {
+                            if (! static::isStartFrom2023($get)) {
+                                return;
+                            }
 
-                    TextInput::make('x_skp2ak_point')
-                        ->label(__('Nilai Angka Kredit Hasil Konversi'))
-                        ->numeric()
-                        ->required(fn (Get $get) => static::isStartFrom2023($get)),
+                            $normalized = Skp2akConversions::normalize(is_array($value) ? $value : []);
 
-                    Placeholder::make('disclaimer')
-                        ->hiddenLabel()
-                        ->content('Jika nomor konversi SKP lebih dari satu, pisahkan setiap nomor konversi dengan tanda koma (,). Contoh: PHN.5-KP.10.02-1683, PHN.5-KP.09.02-1684, PHN.5-KP.11.02-1685, dan seterusnya.')
-                        ->extraAttributes(['class' => 'text-gray-500 text-sm'])
-                        ->columnSpanFull(),
-                ])->hidden(fn (Get $get) => ! static::isStartFrom2023($get));
+                            if (! Skp2akConversions::hasCompletePair($normalized)) {
+                                $fail('Minimal satu nomor dan nilai konversi harus diisi.');
+
+                                return;
+                            }
+
+                            if (Skp2akConversions::hasIncompleteRow($normalized)) {
+                                $fail('Setiap baris konversi harus mengisi nomor dan nilai.');
+                            }
+                        },
+                    ])
+                    ->required(fn (Get $get) => static::isStartFrom2023($get)),
+            ])
+            ->hidden(fn (Get $get) => ! static::isStartFrom2023($get));
     }
 
     public static function getSKPAccumulation(): Field|Component

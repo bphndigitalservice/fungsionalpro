@@ -146,7 +146,7 @@ class ClientPointEdit extends Page implements HasForms, HasInfolists
         $data['status'] = PointSubmissionStatus::Submitted;
         $data['revised_at'] = now();
 
-        return $data;
+        return ClientPointCreate::normalizeSkp2akConversionPayload($data);
     }
 
     public function update(): void
