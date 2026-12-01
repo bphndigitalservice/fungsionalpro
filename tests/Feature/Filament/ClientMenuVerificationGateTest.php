@@ -37,12 +37,15 @@ class ClientMenuVerificationGateTest extends TestCase
         Role::findOrCreate(SystemRole::SuperAdmin->value, 'web');
     }
 
-    protected function actingAsClient(Verified $verified, bool $withPhoto = true): User
-    {
+    protected function actingAsClient(
+        Verified $verified,
+        bool $withPhoto = true,
+        string $roleName = 'Analis Hukum',
+    ): User {
         $user = User::factory()->create();
         $user->assignRole(SystemRole::Client->value);
 
-        $role = CRole::create(['role_name' => 'Analis Hukum', 'active' => true]);
+        $role = CRole::create(['role_name' => $roleName, 'active' => true]);
 
         $client = Client::create([
             'user_id' => $user->id,
@@ -57,6 +60,10 @@ class ClientMenuVerificationGateTest extends TestCase
             'is_verified' => $verified,
             'verified_at' => $verified === Verified::Verified ? now() : null,
         ])->save();
+
+        if ($roleName === 'Penyuluh Hukum') {
+            config(['fungsional-pro.client_menu.skip_verification_c_role_ids' => [(int) $role->id]]);
+        }
 
         if ($withPhoto) {
             $client->identity()->update([
@@ -83,6 +90,23 @@ class ClientMenuVerificationGateTest extends TestCase
         $this->actingAsClient(Verified::Unverified);
 
         $this->assertTrue(ClientProfilePage::shouldRegisterNavigation());
+    }
+
+    public function test_unverified_penyuluh_with_photo_can_register_allowlist_nav(): void
+    {
+        $this->actingAsClient(Verified::Unverified, withPhoto: true, roleName: 'Penyuluh Hukum');
+
+        $this->assertTrue(ClientActivityResource::shouldRegisterNavigation());
+        $this->assertTrue(ClientCompetenceResource::shouldRegisterNavigation());
+        $this->assertTrue(ClientEducationResource::shouldRegisterNavigation());
+    }
+
+    public function test_unverified_penyuluh_without_photo_still_blocked_by_photo_gate(): void
+    {
+        $this->actingAsClient(Verified::Unverified, withPhoto: false, roleName: 'Penyuluh Hukum');
+
+        $this->assertFalse(ClientActivityResource::shouldRegisterNavigation());
+        $this->assertFalse(ClientActivityResource::canAccess());
     }
 
     public function test_verified_client_with_photo_can_register_allowlist_nav(): void
