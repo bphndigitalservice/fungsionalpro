@@ -107,7 +107,7 @@ class PointSubmissionVerificationWorkspace extends Page implements HasInfolists,
     {
         $verifierAccess = VerifierAccess::query()->where('user_id', auth()->id());
 
-        return ClientPointSubmission::query()
+        $query = ClientPointSubmission::query()
             ->with([
                 'client.identity',
                 'client.agenciable',
@@ -117,8 +117,16 @@ class PointSubmissionVerificationWorkspace extends Page implements HasInfolists,
             ->joinSub($verifierAccess, 'va', function (JoinClause $join) {
                 VerifierAccess::joinClientAgencyMatch($join);
             })
-            ->select('client_point_submissions.*')
-            ->distinct();
+            ->select('client_point_submissions.*');
+
+        // PostgreSQL: DISTINCT ON (id) — DISTINCT * fails if any selected column lacks equality (e.g. legacy json).
+        if ($query->getConnection()->getDriverName() === 'pgsql') {
+            $query->distinct('client_point_submissions.id');
+        } else {
+            $query->distinct();
+        }
+
+        return $query;
     }
 
     public static function getNavigationGroup(): ?string

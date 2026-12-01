@@ -288,6 +288,7 @@ class ClientPointCreate extends Page implements HasForms, HasInfolists
                     ])
                     ->defaultItems(1)
                     ->addActionLabel('Tambah Konversi AK')
+                    ->deletable(fn (Repeater $component): bool => count($component->getState() ?? []) > 1)
                     ->reorderable(false)
                     ->dehydrateStateUsing(fn ($state) => Skp2akConversions::normalize(is_array($state) ? $state : []))
                     ->rules([

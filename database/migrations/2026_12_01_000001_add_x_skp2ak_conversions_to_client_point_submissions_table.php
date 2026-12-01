@@ -12,7 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('client_point_submissions', function (Blueprint $table) {
-            $table->json('x_skp2ak_conversions')->nullable()->after('x_skp2ak_point');
+            // jsonb: PostgreSQL DISTINCT/equality on verifier list queries; json has no = operator.
+            $table->jsonb('x_skp2ak_conversions')->nullable()->after('x_skp2ak_point');
         });
 
         \App\Support\Skp2akConversions::backfillAll();
