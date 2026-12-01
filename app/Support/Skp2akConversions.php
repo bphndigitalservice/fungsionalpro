@@ -111,7 +111,7 @@ final class Skp2akConversions
             DB::table('client_point_submissions')
                 ->where('id', $row->id)
                 ->update([
-                    'x_skp2ak_conversions' => $conversions === null ? null : json_encode($conversions),
+                    'x_skp2ak_conversions' => $conversions === null ? null : json_encode($conversions, JSON_PRESERVE_ZERO_FRACTION),
                 ]);
         }
     }

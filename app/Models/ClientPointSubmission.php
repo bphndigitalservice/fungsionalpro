@@ -27,6 +27,7 @@ class ClientPointSubmission extends Model
         'submission_type' => PointSubmissionPeriod::class,
         'status' => PointSubmissionStatus::class,
         'is_approved' => Acceptance::class,
+        'x_skp2ak_conversions' => 'array',
     ];
 
     public function client(): BelongsTo
