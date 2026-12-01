@@ -45,6 +45,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Js;
+use Illuminate\Validation\ValidationException;
 
 use function Filament\Support\is_app_url;
 
@@ -185,6 +186,10 @@ class ClientPointCreate extends Page implements HasForms, HasInfolists
             $this->record = $this->handleRecordCreation($data);
 
             $this->commitDatabaseTransaction();
+        } catch (ValidationException $exception) {
+            $this->rollBackDatabaseTransaction();
+
+            throw $exception;
         } catch (Halt $exception) {
             $exception->shouldRollbackDatabaseTransaction() ?
                 $this->rollBackDatabaseTransaction() :

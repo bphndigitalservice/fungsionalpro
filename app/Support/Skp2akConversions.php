@@ -23,6 +23,10 @@ final class Skp2akConversions
             $point = $row['point'] ?? null;
             if ($point === '') {
                 $point = null;
+            } elseif (is_string($point) && trim($point) === '') {
+                $point = null;
+            } elseif (is_numeric($point)) {
+                $point = (float) $point;
             }
 
             if ($number === '' && $point === null) {
@@ -111,7 +115,7 @@ final class Skp2akConversions
             DB::table('client_point_submissions')
                 ->where('id', $row->id)
                 ->update([
-                    'x_skp2ak_conversions' => $conversions === null ? null : json_encode($conversions, JSON_PRESERVE_ZERO_FRACTION),
+                    'x_skp2ak_conversions' => $conversions === null ? null : json_encode($conversions, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
                 ]);
         }
     }

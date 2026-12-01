@@ -18,8 +18,19 @@ class Skp2akConversionsTest extends TestCase
 
         $this->assertSame([
             ['number' => 'A-1', 'point' => 1.5],
-            ['number' => 'B-2', 'point' => 2],
+            ['number' => 'B-2', 'point' => 2.0],
         ], $result);
+    }
+
+    public function test_normalize_coerces_numeric_string_point_to_float(): void
+    {
+        $result = Skp2akConversions::normalize([
+            ['number' => 'A', 'point' => '1.5'],
+        ]);
+
+        $this->assertCount(1, $result);
+        $this->assertSame(1.5, $result[0]['point']);
+        $this->assertIsFloat($result[0]['point']);
     }
 
     public function test_from_legacy_single_pair(): void
