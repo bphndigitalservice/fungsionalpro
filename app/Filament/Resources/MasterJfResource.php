@@ -7,7 +7,6 @@ use App\Enums\ClientStatus;
 use App\Enums\JenisKepegawaian;
 use App\Enums\SystemRole;
 use App\Filament\Resources\MasterJfResource\Pages;
-use App\Imports\MasterJfImport;
 use App\Models\CRole;
 use App\Models\CRoleLevel;
 use App\Models\MasterJf;
@@ -15,6 +14,9 @@ use App\Models\RegDepartment;
 use App\Models\RegGrade;
 use App\Models\RegProvince;
 use App\Models\RegRegency;
+use App\Support\MasterJfImportTemplate;
+use App\Support\MasterJfImportTemplateResolver;
+use App\Support\MasterJfWorkbookImporter;
 use Filament\Forms;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Form;
@@ -25,7 +27,6 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
-use Maatwebsite\Excel\Facades\Excel;
 
 class MasterJfResource extends Resource
 {
@@ -277,8 +278,28 @@ class MasterJfResource extends Resource
             ->headerActions([
                 Action::make('import')
                     ->label('Import Data')
-                    ->form([
-                        FileUpload::make('file')
+                    ->visible(function (): bool {
+                        $user = auth()->user();
+
+                        return $user !== null && MasterJfImportTemplateResolver::forUser($user) !== [];
+                    })
+                    ->form(function (): array {
+                        $user = auth()->user();
+                        $templates = $user ? MasterJfImportTemplateResolver::forUser($user) : [];
+                        $needsChoice = $user?->isSuperAdmin() || count($templates) > 1;
+                        $components = [];
+
+                        if ($needsChoice) {
+                            $components[] = Forms\Components\Select::make('jabatan')
+                                ->label('Jabatan')
+                                ->options(collect($templates)->mapWithKeys(
+                                    fn (MasterJfImportTemplate $template) => [$template->value => $template->selectLabel()]
+                                )->all())
+                                ->required()
+                                ->live();
+                        }
+
+                        $components[] = FileUpload::make('file')
                             ->label('File Excel')
                             ->disk('local')
                             ->directory('imports/master-jf')
@@ -288,9 +309,18 @@ class MasterJfResource extends Resource
                                 'application/vnd.ms-excel',
                             ])
                             ->maxSize(5120)
-                            ->helperText('Format file: .xlsx atau .xls. Maksimal ukuran file 5 MB.')
-                            ->required(),
-                    ])
+                            ->helperText(function (Forms\Get $get) use ($templates, $needsChoice): string {
+                                $template = $needsChoice
+                                    ? MasterJfImportTemplate::tryFrom((string) $get('jabatan'))
+                                    : ($templates[0] ?? null);
+
+                                return $template?->helperText()
+                                    ?? 'Format file: .xlsx atau .xls. Maksimal ukuran file 5 MB.';
+                            })
+                            ->required();
+
+                        return $components;
+                    })
                     ->action(function (array $data) {
                         $relativePath = $data['file'] ?? null;
 
@@ -338,7 +368,16 @@ class MasterJfResource extends Resource
                         try {
                             set_time_limit(300);
 
-                            Excel::import(new MasterJfImport, $filePath);
+                            $user = auth()->user();
+                            $template = $user
+                                ? MasterJfImportTemplateResolver::resolve($user, isset($data['jabatan']) ? (string) $data['jabatan'] : null)
+                                : null;
+
+                            if ($template === null) {
+                                throw new \RuntimeException('Akun ini tidak memiliki akses jabatan untuk import.');
+                            }
+
+                            MasterJfWorkbookImporter::import($filePath, $template);
 
                             Notification::make()
                                 ->title('Import berhasil')
