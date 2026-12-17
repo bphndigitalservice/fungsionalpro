@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ClientCluster;
 use App\Enums\ClientStatus;
 use App\Models\Client;
 use App\Models\CRole;
@@ -11,6 +12,7 @@ use App\Models\RegDepartment;
 use App\Models\RegProvince;
 use App\Models\RegRegency;
 use App\Support\RegGradeResolver;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 class ClientMatchingService
@@ -87,9 +89,9 @@ class ClientMatchingService
         if ($master->agency_type && $master->agency_id) {
             $client->agency_type = $master->agency_type;
             $client->agency_id = $master->agency_id;
-            $client->type = $master->type instanceof \App\Enums\ClientCluster
+            $client->type = $master->type instanceof ClientCluster
                 ? $master->type
-                : \App\Enums\ClientCluster::tryFrom((string) $master->type);
+                : ClientCluster::tryFrom((string) $master->type);
         } else {
             $rawInstansi = $master->instansi ?? '';
             $rawUnitKerja = $master->unit_kerja ?? '';
@@ -148,19 +150,35 @@ class ClientMatchingService
     {
         $cleanUnitKerja = self::cleanAgencyName($unitKerja);
         $cleanInstansi = self::cleanAgencyName($instansi);
+        $agencies = self::agencies($modelClass);
 
-        $agency = $modelClass::where('name', '=', $cleanUnitKerja)->first();
+        $agency = $agencies->first(fn (Model $agency) => $agency->name === $cleanUnitKerja);
         if (! $agency && $cleanInstansi !== '') {
-            $agency = $modelClass::where('name', '=', $cleanInstansi)->first();
+            $agency = $agencies->first(fn (Model $agency) => $agency->name === $cleanInstansi);
         }
         if (! $agency && $cleanUnitKerja !== '') {
-            $agency = $modelClass::where('name', 'LIKE', '%'.$cleanUnitKerja.'%')->first();
+            $needle = strtolower($cleanUnitKerja);
+            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $needle));
         }
         if (! $agency && $cleanInstansi !== '') {
-            $agency = $modelClass::where('name', 'LIKE', '%'.$cleanInstansi.'%')->first();
+            $needle = strtolower($cleanInstansi);
+            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $needle));
         }
 
         return $agency;
+    }
+
+    /** @return Collection<int, Model> */
+    private static function agencies(string $modelClass): Collection
+    {
+        return once(function () use ($modelClass) {
+            $columns = ['id', 'name'];
+            if ($modelClass === RegRegency::class) {
+                $columns[] = 'province_id';
+            }
+
+            return $modelClass::query()->orderBy('id')->get($columns);
+        });
     }
 
     public static function determineAgencyInfo(string $instansi, string $unitKerja): array
@@ -204,7 +222,11 @@ class ClientMatchingService
         }
 
         // 4. RegDepartment check
-        if (RegDepartment::whereRaw('LOWER(name) LIKE ?', ['%'.strtolower($instansi).'%'])->exists()) {
+        $needle = strtolower($instansi);
+        $matchesDepartment = self::agencies(RegDepartment::class)->contains(
+            fn (RegDepartment $department) => str_contains(strtolower((string) $department->name), $needle)
+        );
+        if ($matchesDepartment) {
             return ['central', RegDepartment::class];
         }
 
