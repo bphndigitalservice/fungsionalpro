@@ -11,20 +11,21 @@ use Illuminate\Support\Facades\Cache;
 
 class PointOverview extends BaseWidget
 {
-
     use HasWidgetShield;
+
+    protected int|string|array $columnSpan = 'full';
 
     protected function getStats(): array
     {
         $point = $this->getPoint();
 
         return [
-            Stat::make(__('Angka Kredit'), number_format($point))
-                ->extraAttributes(['class' => 'text-3xl font-bold',])
+            Stat::make('Angka Kredit', number_format($point))
+                ->description('Total Angka Kredit')
+                ->icon('heroicon-o-check-badge')
                 ->color($point > 0 ? 'success' : 'gray'),
         ];
     }
-
 
     protected function getPoint(): float
     {
@@ -51,15 +52,8 @@ class PointOverview extends BaseWidget
         return null;
     }
 
-    public function getColumnSpan(): int|string|array
-    {
-        return 1;
-    }
-
     protected function getColumns(): int
     {
         return 1;
     }
-
-
 }

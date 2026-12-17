@@ -3,40 +3,35 @@
 namespace App\Filament\Pages\Verification;
 
 use App\Concerns\Components\HasCustomPageTab;
-use App\Models\ClientActivity;
+use App\Dashboard\VerifierWaitingQueue;
+use App\Enums\Acceptance;
+use App\Filament\Pages\Verification\Actions\ViewClientActivityAction;
+use App\Filament\Resources\ClientActivityResource;
 use App\Models\User;
 use App\Models\VerifierAccess;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
-use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Infolists\Concerns\InteractsWithInfolists;
+use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Pages\Page;
 use Filament\Resources\Components\Tab;
+use Filament\Resources\Concerns\HasTabs;
 use Filament\Tables;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\JoinClause;
-use Filament\Tables\Concerns\InteractsWithTable;
 
-use App\Filament\Resources\ClientActivityResource;
-use App\Filament\Pages\Verification\Actions\ViewClientActivityAction;
-use Filament\Resources\Concerns\HasTabs;
-
-class ClientActivityVerificationWorkspace extends Page
-implements HasTable, HasInfolists
+class ClientActivityVerificationWorkspace extends Page implements HasInfolists, HasTable
 {
-    use
-        HasCustomPageTab,
-        HasTabs,
+    use HasCustomPageTab,
         HasPageShield,
+        HasTabs,
         InteractsWithInfolists;
 
     protected static string $view =
         'filament.pages.client-activity-verification-workspace';
-
 
     public function mount(): void
     {
@@ -67,7 +62,6 @@ implements HasTable, HasInfolists
             ->can(static::getPermissionName());
     }
 
-
     public function table(Table $table): Table
     {
         return $table
@@ -84,7 +78,7 @@ implements HasTable, HasInfolists
 
                 Tables\Columns\TextColumn::make('jenis_kegiatan')
                     ->label('Jenis Kegiatan')
-                    ->formatStateUsing(fn ($state) => ClientActivityResource::getJenisKegiatanOptions()[(int)$state] ?? $state)
+                    ->formatStateUsing(fn ($state) => ClientActivityResource::getJenisKegiatanOptions()[(int) $state] ?? $state)
                     ->visible(fn () => VerifierAccess::query()->where('user_id', auth()->id())->where('c_role_id', 2)->exists())
                     ->searchable(),
 
@@ -99,30 +93,34 @@ implements HasTable, HasInfolists
                         if ($record->is_verified === null) {
                             return 'Belum Diproses';
                         }
+
                         return $record->is_verified->getLabel();
                     })
                     ->color(function (Model $record) {
                         if ($record->is_verified === null) {
                             return 'gray';
                         }
+
                         return $record->is_verified->getColor();
                     })
                     ->icon(function (Model $record) {
                         if ($record->is_verified === null) {
                             return 'heroicon-o-clock';
                         }
-                        if ($record->is_verified === \App\Enums\Acceptance::Reject) {
+                        if ($record->is_verified === Acceptance::Reject) {
                             return 'heroicon-o-x-circle';
                         }
+
                         return $record->is_verified->getIcon();
                     })
                     ->tooltip(function (Model $record) {
-                        if ($record->is_verified === \App\Enums\Acceptance::Reject) {
+                        if ($record->is_verified === Acceptance::Reject) {
                             return "Alasan Penolakan: {$record->verification_note}";
                         }
-                        if ($record->is_verified === \App\Enums\Acceptance::Accept) {
-                            return "Kegiatan telah diverifikasi";
+                        if ($record->is_verified === Acceptance::Accept) {
+                            return 'Kegiatan telah diverifikasi';
                         }
+
                         return null;
                     }),
 
@@ -133,36 +131,10 @@ implements HasTable, HasInfolists
             ]);
     }
 
-    protected function getTableQuery():
-    Builder|Relation|null
+    protected function getTableQuery(): Builder|Relation|null
     {
-
-        $verifierAccess =
-            VerifierAccess::query()
-            ->where('user_id', auth()->id());
-
-        return ClientActivity::query()
-
-            ->with('client.identity')
-
-            ->join(
-                'clients',
-                'client_activities.client_id',
-                '=',
-                'clients.id'
-            )
-
-            ->joinSub(
-                $verifierAccess,
-                'va',
-                function (JoinClause $join) {
-                    VerifierAccess::joinClientAgencyMatch($join);
-                }
-            )
-
-            ->select('client_activities.*');
+        return app(VerifierWaitingQueue::class)->activityBase(auth()->user());
     }
-
 
     public function getTabs(): array
     {
@@ -171,36 +143,16 @@ implements HasTable, HasInfolists
             'all' => Tab::make('All'),
 
             'new' => Tab::make('New')
-
-                ->badge(
-
-                    (clone $this->getTableQuery())
-                        ->whereNull(
-                            'client_activities.is_verified'
-                        )
-                        ->count()
-
-                )
-
-                ->modifyQueryUsing(
-
-                    fn (Builder $query) =>
-
-                        $query->whereNull(
-                            'client_activities.is_verified'
-                        )
-
-                ),
+                ->badge(fn () => app(VerifierWaitingQueue::class)->newActivity(auth()->user())->count())
+                ->modifyQueryUsing(fn (Builder $query) => app(VerifierWaitingQueue::class)->constrainNewActivity($query)),
 
             'processed' => Tab::make('Processed')
 
                 ->modifyQueryUsing(
 
-                    fn (Builder $query) =>
-
-                        $query->whereNotNull(
-                            'client_activities.is_verified'
-                        )
+                    fn (Builder $query) => $query->whereNotNull(
+                        'client_activities.is_verified'
+                    )
 
                 ),
 

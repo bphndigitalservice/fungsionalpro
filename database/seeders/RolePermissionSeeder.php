@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\SystemRole;
 use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class RolePermissionSeeder extends Seeder
@@ -13,6 +14,9 @@ class RolePermissionSeeder extends Seeder
      */
     public function run(): void
     {
+        Permission::findOrCreate('widget_ClientNextStepsWidget', 'web');
+        Permission::findOrCreate('widget_StaffQueueOverviewWidget', 'web');
+
         $superAdmin = Role::findByName(SystemRole::SuperAdmin->value);
 
         foreach ($superAdmin->permissions() as $permission) {
@@ -24,7 +28,9 @@ class RolePermissionSeeder extends Seeder
         Role::findByName(SystemRole::Client->value)
             ->givePermissionTo($this->clientPermissions());
         Role::findOrCreate(SystemRole::CalonJf->value, 'web')
-            ->givePermissionTo(['page_PengajuanUkomPage']);
+            ->givePermissionTo(['page_PengajuanUkomPage', 'widget_ClientNextStepsWidget']);
+        Role::findOrCreate(SystemRole::AdminInstansi->value, 'web')
+            ->givePermissionTo(['widget_StaffQueueOverviewWidget']);
         Role::findByName(SystemRole::Verifier->value)
             ->givePermissionTo($this->verifierPermissions());
         Role::findByName(SystemRole::Admin->value)
@@ -36,6 +42,7 @@ class RolePermissionSeeder extends Seeder
         return [
             'page_PointSubmissionVerificationWorkspace',
             'page_ClientIdentityVerificationWorkspace',
+            'widget_StaffQueueOverviewWidget',
         ];
     }
 
@@ -49,12 +56,14 @@ class RolePermissionSeeder extends Seeder
             'create_client',
             'update_client',
             'widget_PointOverview',
+            'widget_ClientNextStepsWidget',
         ];
     }
 
     public function adminPermissions(): array
     {
         return [
+            'widget_StaffQueueOverviewWidget',
             'view_client',
             'view_any_client',
             // 'create_client',
@@ -308,6 +317,7 @@ class RolePermissionSeeder extends Seeder
             // 'page_VerificationWorkspace',
             'page_Reference',
             'widget_PointOverview',
+            'widget_StaffQueueOverviewWidget',
             'page_PointSubmissionVerificationWorkspace',
             'page_ClientIdentityVerificationWorkspace',
         ];

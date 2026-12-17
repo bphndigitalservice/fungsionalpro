@@ -3,12 +3,11 @@
 namespace App\Filament\Pages\Verification;
 
 use App\Concerns\Components\HasCustomPageTab;
+use App\Dashboard\VerifierWaitingQueue;
 use App\Enums\PointSubmissionStatus;
 use App\Enums\SystemRole;
 use App\Filament\Pages\Verification\Actions\VerifyPointSubmissionAction;
-use App\Models\ClientPointSubmission;
 use App\Models\User;
-use App\Models\VerifierAccess;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
 use Filament\Infolists\Concerns\InteractsWithInfolists;
@@ -22,7 +21,6 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\JoinClause;
 
 class PointSubmissionVerificationWorkspace extends Page implements HasInfolists, HasTable
 {
@@ -105,28 +103,7 @@ class PointSubmissionVerificationWorkspace extends Page implements HasInfolists,
 
     protected function getTableQuery(): Builder|Relation|null
     {
-        $verifierAccess = VerifierAccess::query()->where('user_id', auth()->id());
-
-        $query = ClientPointSubmission::query()
-            ->with([
-                'client.identity',
-                'client.agenciable',
-                'client.echelonable',
-            ])
-            ->join('clients', 'client_point_submissions.client_id', '=', 'clients.id')
-            ->joinSub($verifierAccess, 'va', function (JoinClause $join) {
-                VerifierAccess::joinClientAgencyMatch($join);
-            })
-            ->select('client_point_submissions.*');
-
-        // PostgreSQL: DISTINCT ON (id) — DISTINCT * fails if any selected column lacks equality (e.g. legacy json).
-        if ($query->getConnection()->getDriverName() === 'pgsql') {
-            $query->distinct('client_point_submissions.id');
-        } else {
-            $query->distinct();
-        }
-
-        return $query;
+        return app(VerifierWaitingQueue::class)->pointSubmissionBase(auth()->user());
     }
 
     public static function getNavigationGroup(): ?string
@@ -150,21 +127,14 @@ class PointSubmissionVerificationWorkspace extends Page implements HasInfolists,
             'all' => Tab::make(__('All')),
 
             'new' => Tab::make(__('New'))
-                ->badge(
-                    $this->getTableQuery()
-                        ->where('client_point_submissions.status', PointSubmissionStatus::Submitted)
-                        ->count()
-                )
-                ->modifyQueryUsing(fn (Builder $query) =>
-                    $query->where('client_point_submissions.status', PointSubmissionStatus::Submitted)
-                ),
+                ->badge(fn () => app(VerifierWaitingQueue::class)->newPointSubmissions(auth()->user())->count())
+                ->modifyQueryUsing(fn (Builder $query) => app(VerifierWaitingQueue::class)->constrainNewPointSubmissions($query)),
 
             'processed' => Tab::make(__('Processed'))
-                ->modifyQueryUsing(fn (Builder $query) =>
-                    $query->whereIn('client_point_submissions.status', [
-                        PointSubmissionStatus::Verified,
-                        PointSubmissionStatus::ShouldRevise,
-                    ])
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('client_point_submissions.status', [
+                    PointSubmissionStatus::Verified,
+                    PointSubmissionStatus::ShouldRevise,
+                ])
                 ),
         ];
     }

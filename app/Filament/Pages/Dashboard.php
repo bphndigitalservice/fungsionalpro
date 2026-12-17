@@ -4,9 +4,10 @@ namespace App\Filament\Pages;
 
 use App\Concerns\Filament\ClientMenuAccess;
 use App\Enums\SystemRole;
-use App\Filament\Widgets\PointOverview;
+use App\Filament\Widgets\ClientNextStepsWidget;
 use App\Filament\Widgets\ClientsByRoleChart;
-use App\Livewire\ProfileCompletionWidget;
+use App\Filament\Widgets\PointOverview;
+use App\Filament\Widgets\StaffQueueOverviewWidget;
 use App\Models\Client;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -62,6 +63,8 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            ClientNextStepsWidget::class,
+            StaffQueueOverviewWidget::class,
             ...$this->clientWidgets(),
             ...$this->adminWidgets(),
         ];
@@ -71,7 +74,6 @@ class Dashboard extends BaseDashboard
     {
         if (auth()->user()->hasSystemRole(SystemRole::Client)) {
             return [
-                ProfileCompletionWidget::class,
                 PointOverview::class,
             ];
         }

@@ -19,8 +19,8 @@ use Illuminate\Notifications\Notifiable;
 
 class Client extends Model
 {
-    use Notifiable;
     use HasFactory, HasUlids;
+    use Notifiable;
     use ProfileMustComplete;
 
     protected $guarded = [
@@ -28,7 +28,6 @@ class Client extends Model
         'is_verified',
         'verified_at',
     ];
-
 
     protected $casts = [
         'type' => ClientCluster::class,
@@ -167,16 +166,13 @@ class Client extends Model
 
     }
 
-    public function competences(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function competences(): HasMany
     {
         return $this->hasMany(ClientCompetence::class);
     }
 
     public function hasLatestEducation(): bool
     {
-        return $this->latestEducation()->exists();
+        return $this->educations()->exists();
     }
-
-
-
 }
