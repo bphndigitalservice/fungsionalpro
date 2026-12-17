@@ -3,12 +3,10 @@
 namespace App\Filament\Pages\Verification;
 
 use App\Concerns\Components\HasCustomPageTab;
-use App\Filament\Pages\Verification\Actions\AcceptClientIdentityAction;
-use App\Filament\Pages\Verification\Actions\RejectClientIdentityAction;
+use App\Dashboard\VerifierWaitingQueue;
+use App\Enums\Verified;
 use App\Filament\Pages\Verification\Actions\ViewClientIdentityAction;
-use App\Models\Client;
 use App\Models\User;
-use App\Models\VerifierAccess;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Facades\Filament;
 use Filament\Infolists\Concerns\InteractsWithInfolists;
@@ -18,10 +16,10 @@ use Filament\Resources\Components\Tab;
 use Filament\Tables;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\JoinClause;
 
 class ClientIdentityVerificationWorkspace extends Page implements HasInfolists, HasTable
 {
@@ -68,37 +66,43 @@ class ClientIdentityVerificationWorkspace extends Page implements HasInfolists, 
                         ->label('Status Verifikasi')
                         ->badge()
                         ->state(function (Model $record) {
-                            if ($record->is_verified === \App\Enums\Verified::Unverified) {
-                                if ($record->note && !empty($record->note->verifier_notes)) {
+                            if ($record->is_verified === Verified::Unverified) {
+                                if ($record->note && ! empty($record->note->verifier_notes)) {
                                     return 'Rejected';
                                 }
+
                                 return 'Belum diproses';
                             }
 
                             return $record->is_verified->getLabel();
                         })
                         ->color(function (Model $record) {
-                            if ($record->is_verified === \App\Enums\Verified::Unverified) {
-                                if ($record->note && !empty($record->note->verifier_notes)) {
+                            if ($record->is_verified === Verified::Unverified) {
+                                if ($record->note && ! empty($record->note->verifier_notes)) {
                                     return 'danger';
                                 }
+
                                 return 'gray';
                             }
+
                             return $record->is_verified->getColor();
                         })
                         ->icon(function (Model $record) {
-                            if ($record->is_verified === \App\Enums\Verified::Unverified) {
-                                if ($record->note && !empty($record->note->verifier_notes)) {
+                            if ($record->is_verified === Verified::Unverified) {
+                                if ($record->note && ! empty($record->note->verifier_notes)) {
                                     return 'heroicon-o-x-circle';
                                 }
+
                                 return 'heroicon-o-clock';
                             }
+
                             return $record->is_verified->getIcon();
                         })
                         ->tooltip(function (Model $record) {
-                            if ($record->is_verified === \App\Enums\Verified::Unverified && $record->note && !empty($record->note->verifier_notes)) {
+                            if ($record->is_verified === Verified::Unverified && $record->note && ! empty($record->note->verifier_notes)) {
                                 return $record->note->verifier_notes;
                             }
+
                             return null;
                         })
                         ->searchable()
@@ -146,24 +150,10 @@ class ClientIdentityVerificationWorkspace extends Page implements HasInfolists, 
 
     protected function getTableQuery(): Builder|Relation|null
     {
-
-        $verifierAccess = VerifierAccess::query()->where('user_id', auth()->user()->id);
-
-        return Client::with([
-            'identity',
-            'crole',
-            'croleLevel',
-            'agenciable',
-            'echelonable',
-            'note',
-        ])
-            ->where('is_profile_draft', false)
-            ->joinSub($verifierAccess, 'va', function (JoinClause $join) {
-                VerifierAccess::joinClientAgencyMatch($join);
-            })->select('clients.*');
+        return app(VerifierWaitingQueue::class)->identityBase(auth()->user());
     }
 
-    protected function getUser(): \Illuminate\Contracts\Auth\Authenticatable|User
+    protected function getUser(): Authenticatable|User
     {
         return auth()->user();
     }
@@ -173,9 +163,9 @@ class ClientIdentityVerificationWorkspace extends Page implements HasInfolists, 
         return [
             'all' => Tab::make(__('All')),
             'new' => Tab::make(__('New'))
-                ->badge($this->getTableQuery()->where('is_verified', \App\Enums\Verified::Unverified)->whereDoesntHave('note', fn(Builder $q) => $q->whereNotNull('verifier_notes'))->count())
-                ->modifyQueryUsing(fn(Builder $query) => $query->where('is_verified', \App\Enums\Verified::Unverified)->whereDoesntHave('note', fn(Builder $q) => $q->whereNotNull('verifier_notes'))),
-            'processed' => Tab::make(__('Processed'))->modifyQueryUsing(fn(Builder $query) => $query->where('is_verified', '!=', \App\Enums\Verified::Unverified)->orWhereHas('note', fn(Builder $q) => $q->whereNotNull('verifier_notes'))),
+                ->badge(fn () => app(VerifierWaitingQueue::class)->newIdentity(auth()->user())->count())
+                ->modifyQueryUsing(fn (Builder $query) => app(VerifierWaitingQueue::class)->constrainNewIdentity($query)),
+            'processed' => Tab::make(__('Processed'))->modifyQueryUsing(fn (Builder $query) => $query->where('is_verified', '!=', Verified::Unverified)->orWhereHas('note', fn (Builder $q) => $q->whereNotNull('verifier_notes'))),
         ];
     }
 
