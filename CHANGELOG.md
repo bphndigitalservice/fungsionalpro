@@ -1,3 +1,10 @@
+## [0.23.1](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.23.0...v0.23.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **docker:** restore libfbclient so Swoole can load ([9bb0cf2](https://github.com/bphndigitalservice/fungsionalpro/commit/9bb0cf2011ec289fa85ec68b32902cc870299295))
+
 # [0.23.0](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.22.0...v0.23.0) (2026-12-24)
 
 
