@@ -18,6 +18,8 @@ jobs:
   resolve-release:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       should_build: ${{ steps.resolve.outputs.should_build }}
       version_tag: ${{ steps.resolve.outputs.version_tag }}
