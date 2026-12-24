@@ -141,8 +141,7 @@ class ClientResource extends Resource
                     ->label(__('labels.table.client.cluster'))
                     ->searchable(),
                 Tables\Columns\TextColumn::make('agenciable.name')
-                    ->label(__('Instansi'))
-                    ->searchable()->sortable(),
+                    ->label(__('Instansi')),
                 Tables\Columns\TextColumn::make('echelonable.name')
                     ->label(__('labels.table.client.echelon'))
                     ->state(function (Client $record) {
@@ -153,9 +152,7 @@ class ClientResource extends Resource
                                 : null,
                             default => $record->echelonable?->name,
                         };
-                    })
-                    ->searchable()
-                    ->sortable(),
+                    }),
                 Tables\Columns\TextColumn::make('status')
                     ->label(__('labels.table.client.status'))
                     ->wrap()
@@ -442,7 +439,9 @@ class ClientResource extends Resource
                 ->schema([
                     Forms\Components\TextInput::make('name')
                         ->label(__('labels.form.client.fields.name'))
-                        ->formatStateUsing(fn(?Model $record) => $record == null ? auth()->user()->name : $record->name)
+                        ->formatStateUsing(fn ($state, ?Model $record) => filled($state)
+                            ? $state
+                            : ($record?->name ?? (Client::current() === null ? null : auth()->user()?->name)))
                         ->required(),
 
                     Forms\Components\Group::make()
@@ -653,7 +652,7 @@ class ClientResource extends Resource
     public static function getGlobalSearchResultDetails(Model $record): array
     {
         return [
-            'Nama' => $record->identity->name,
+            'Nama' => $record->identity?->name ?? '-',
             'NIP' => $record->nip,
         ];
     }

@@ -6,6 +6,7 @@ use App\Enums\Acceptance;
 use App\Events\PointSubmissionAccepted;
 use App\Events\PointSubmissionRejected;
 use App\Filament\Pages\Client\Point\Actions\ViewPointSubmission;
+use App\Services\ClientAccessService;
 use Closure;
 use Filament\Actions\Concerns\CanCustomizeProcess;
 use Filament\Actions\StaticAction;
@@ -91,21 +92,38 @@ class VerifyPointSubmissionAction extends Action
                 $data = $this->evaluate($this->mutateRecordDataUsing, ['data' => $data]);
             }
 
+            if ($record->is_approved !== null) {
+                $data['is_verified'] = $record->is_approved instanceof Acceptance
+                    ? $record->is_approved->value
+                    : $record->is_approved;
+            }
+
             return $data;
         });
 
         $this->action(function (): void {
-            $this->process(function (array $data, Model $record) {
+            $processed = $this->process(function (array $data, Model $record): bool {
+                $user = auth()->user();
+                abort_unless(
+                    $user !== null
+                    && $record->client !== null
+                    && app(ClientAccessService::class)->canAccess($user, $record->client),
+                    403,
+                );
 
                 $status = $data['is_verified'] instanceof Acceptance
                     ? $data['is_verified']
                     : Acceptance::from($data['is_verified']);
 
-                $record->verify(
+                return $record->verify(
                     $status === Acceptance::Accept,
-                    $data['verifier_note']
+                    $data['verifier_note'] ?? null
                 );
             });
+
+            if (! $processed) {
+                $this->halt();
+            }
 
             $this->success();
         });

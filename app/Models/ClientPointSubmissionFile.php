@@ -15,6 +15,6 @@ class ClientPointSubmissionFile extends Model
 
     public function submission(): BelongsTo
     {
-        return $this->belongsTo(ClientPointSubmission::class, 'requisite_spec_id', 'id');
+        return $this->belongsTo(ClientPointSubmission::class, 'client_point_submission_id', 'id');
     }
 }

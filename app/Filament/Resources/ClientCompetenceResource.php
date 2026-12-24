@@ -48,7 +48,7 @@ class ClientCompetenceResource extends Resource
                             ->required(),
                         Forms\Components\Select::make('promotion_training_level_id')
                             ->relationship('promotionLevel', 'level', function (Builder $query) {
-                                $query->where("c_role_id", Client::current()->c_role_id)->orderBy('id');
+                                $query->where('c_role_id', Client::current()?->c_role_id ?? 0)->orderBy('id');
                             })->hidden(fn(Forms\Get $get) => $get('category') !== "PROMOTION_TRAINING")
                             ->required(fn(Forms\Get $get) => $get('category') === "PROMOTION_TRAINING")
                             ->label('Jenjang Diklat Fungsional'),
@@ -149,14 +149,14 @@ class ClientCompetenceResource extends Resource
             ])
             ->actions([
                 MediaAction::make()
-                    ->media(fn(Model $record) => Storage::temporaryUrl($record->competence_file, now()->addMinutes(10)))
+                    ->media(fn (Model $record) => Storage::disk('s3')->temporaryUrl($record->competence_file, now()->addMinutes(10)))
+                    ->visible(fn (Model $record) => filled($record->competence_file))
                     ->label('Sertifikat'),
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make(),
-                Tables\Actions\ExportBulkAction::make(),
             ]);
     }
 

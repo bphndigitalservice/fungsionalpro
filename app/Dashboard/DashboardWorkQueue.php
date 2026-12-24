@@ -5,6 +5,7 @@ namespace App\Dashboard;
 use App\Concerns\Filament\ClientMenuAccess;
 use App\Enums\Acceptance;
 use App\Enums\PointSubmissionStatus;
+use App\Enums\SystemRole;
 use App\Enums\UkomApplicationStatus;
 use App\Enums\Verified;
 use App\Filament\Pages\Client\ClientProfilePage;
@@ -23,6 +24,7 @@ use App\Models\ClientPointSubmission;
 use App\Models\UkomApplication;
 use App\Models\User;
 use App\Services\UkomApplicationAccess;
+use BezhanSalleh\FilamentShield\Support\Utils;
 
 final class DashboardWorkQueue
 {
@@ -56,14 +58,21 @@ final class DashboardWorkQueue
         return $items;
     }
 
+    /** @var array<int|string, list<WorkQueueItem>> */
+    private array $staffCountsCache = [];
+
     /**
      * @return list<WorkQueueItem>
      */
     public function staffCounts(User $user): array
     {
+        if (array_key_exists($user->id, $this->staffCountsCache)) {
+            return $this->staffCountsCache[$user->id];
+        }
+
         $items = [];
 
-        if (ClientIdentityVerificationWorkspace::canAccess()) {
+        if ($this->userCanOpenPage($user, ClientIdentityVerificationWorkspace::class)) {
             $items[] = $this->staffCard(
                 'identity-new',
                 'Verifikasi Identitas Menunggu',
@@ -72,7 +81,7 @@ final class DashboardWorkQueue
             );
         }
 
-        if (ClientActivityVerificationWorkspace::canAccess()) {
+        if ($this->userCanOpenPage($user, ClientActivityVerificationWorkspace::class)) {
             $items[] = $this->staffCard(
                 'kegiatan-new',
                 'Verifikasi Kegiatan Menunggu',
@@ -81,7 +90,7 @@ final class DashboardWorkQueue
             );
         }
 
-        if (PointSubmissionVerificationWorkspace::canAccess()) {
+        if ($this->userCanOpenPage($user, PointSubmissionVerificationWorkspace::class)) {
             $items[] = $this->staffCard(
                 'ak-new',
                 'Verifikasi Angka Kredit Menunggu',
@@ -90,7 +99,7 @@ final class DashboardWorkQueue
             );
         }
 
-        if (UkomApplicationResource::canViewAny()) {
+        if ($user->hasAnySystemRole(SystemRole::Admin, SystemRole::AdminInstansi, SystemRole::SuperAdmin)) {
             $count = $this->ukomAccess
                 ->applyNewTabFilter($this->ukomAccess->scopedQuery($user), $user)
                 ->count();
@@ -103,7 +112,7 @@ final class DashboardWorkQueue
             );
         }
 
-        return $items;
+        return $this->staffCountsCache[$user->id] = $items;
     }
 
     /**
@@ -249,6 +258,13 @@ final class DashboardWorkQueue
         ?int $count = null,
     ): WorkQueueItem {
         return new WorkQueueItem($key, $label, $detail, $count, $url, $color);
+    }
+
+    private function userCanOpenPage(User $user, string $pageClass): bool
+    {
+        $permission = Utils::getPagePermissionPrefix().'_'.class_basename($pageClass);
+
+        return $user->can($permission);
     }
 
     private function staffCard(string $key, string $label, int $count, string $url): WorkQueueItem

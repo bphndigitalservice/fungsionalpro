@@ -1,5 +1,6 @@
 <?php
 
+use App\Listeners\FlushMasterJfAgencyResolverCache;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\RequestHandled;
 use Laravel\Octane\Events\RequestReceived;
@@ -102,6 +103,7 @@ return [
         OperationTerminated::class => [
             FlushOnce::class,
             FlushTemporaryContainerInstances::class,
+            FlushMasterJfAgencyResolverCache::class,
             // DisconnectFromDatabases::class,
             // CollectGarbage::class,
         ],
@@ -147,10 +149,7 @@ return [
     */
 
     'tables' => [
-        'example:1000' => [
-            'name' => 'string:1000',
-            'votes' => 'int',
-        ],
+        //
     ],
 
     /*

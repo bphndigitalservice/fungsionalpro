@@ -17,9 +17,9 @@ class ClientDossier extends Model
     protected $guarded = ['id'];
 
 
-    public function documentType()
+    public function documentType(): BelongsTo
     {
-        return $this->belongsTo(ClientDocumentType::class, 'document_type_id');
+        return $this->belongsTo(ClientDocumentType::class, 'client_document_type_id');
     }
 
 }

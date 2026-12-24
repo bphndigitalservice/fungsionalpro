@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class RegDepartment extends Model
 {
@@ -21,9 +20,9 @@ class RegDepartment extends Model
         return $this->hasMany(RegDepartmentEchelon1::class, 'department_id', 'id');
     }
 
-    public function agency(): MorphOne
+    public function agency(): MorphMany
     {
-        return $this->morphOne(Client::class, 'agency');
+        return $this->morphMany(Client::class, 'agency');
     }
 
     public function masterJfs(): MorphMany
@@ -31,8 +30,8 @@ class RegDepartment extends Model
         return $this->morphMany(MasterJf::class, 'agency');
     }
 
-    public function access(): MorphOne
+    public function access(): MorphMany
     {
-        return $this->morphOne(VerifierAccess::class, 'access');
+        return $this->morphMany(VerifierAccess::class, 'entity');
     }
 }

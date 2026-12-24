@@ -24,10 +24,10 @@ class MasterJfListStatsTest extends TestCase
 
     protected function actingAsAdmin(): User
     {
-        Role::findOrCreate(SystemRole::Admin->value, 'web');
+        Role::findOrCreate(SystemRole::SuperAdmin->value, 'web');
 
         $user = User::factory()->create();
-        $user->assignRole(SystemRole::Admin->value);
+        $user->assignRole(SystemRole::SuperAdmin->value);
         $this->actingAs($user);
 
         return $user;
@@ -42,8 +42,7 @@ class MasterJfListStatsTest extends TestCase
         Livewire::test(ListMasterJfs::class)
             ->assertSee('Sembunyikan Ringkasan')
             ->assertSeeLivewire(MasterJfNumbersOverview::class)
-            ->assertSee('Total Master JF')
-            ->assertSee('3');
+            ->assertSeeInOrder(['Total Master JF', '3']);
     }
 
     public function test_collapse_toggle_hides_and_shows_widgets(): void
@@ -72,8 +71,7 @@ class MasterJfListStatsTest extends TestCase
                 'status' => ['value' => ClientStatus::Active->value],
             ],
         ])
-            ->assertSee('Total Master JF')
-            ->assertSee('2');
+            ->assertSeeInOrder(['Total Master JF', '2']);
     }
 
     public function test_status_breakdown_reflects_fixture_counts(): void
@@ -84,10 +82,8 @@ class MasterJfListStatsTest extends TestCase
         MasterJf::factory()->count(1)->create(['status' => ClientStatus::NonActive_CTLN]);
 
         Livewire::test(MasterJfNumbersByStatusOverview::class)
-            ->assertSee('Aktif')
-            ->assertSee('2')
-            ->assertSee('CTLN')
-            ->assertSee('1');
+            ->assertSeeInOrder(['Aktif', '2'])
+            ->assertSeeInOrder(['CTLN', '1']);
     }
 
     public function test_status_kepegawaian_breakdown_reflects_fixture_counts(): void
@@ -98,10 +94,8 @@ class MasterJfListStatsTest extends TestCase
         MasterJf::factory()->count(4)->create(['status_kepegawaian' => JenisKepegawaian::PPPK]);
 
         Livewire::test(MasterJfNumbersByStatusKepegawaianOverview::class)
-            ->assertSee('PNS')
-            ->assertSee('2')
-            ->assertSee('PPPK')
-            ->assertSee('4');
+            ->assertSeeInOrder(['PNS', '2'])
+            ->assertSeeInOrder(['PPPK', '4']);
     }
 
     public function test_gol_ruang_widget_shows_top_counts(): void
@@ -115,10 +109,8 @@ class MasterJfListStatsTest extends TestCase
         MasterJf::factory()->count(1)->create(['reg_grade_id' => $iva->id]);
 
         Livewire::test(MasterJfNumbersByGolRuangOverview::class)
-            ->assertSee('III/a')
-            ->assertSee('3')
-            ->assertSee('IV/a')
-            ->assertSee('1');
+            ->assertSeeInOrder(['III/a', '3'])
+            ->assertSeeInOrder(['IV/a', '1']);
     }
 
     public function test_total_widget_follows_gol_ruang_filter(): void
@@ -136,7 +128,7 @@ class MasterJfListStatsTest extends TestCase
                 'reg_grade_id' => ['value' => $iiia->id],
             ],
         ])
-            ->assertSee('2');
+            ->assertSeeInOrder(['Total Master JF', '2']);
     }
 
     public function test_list_page_exposes_table_filters_in_widget_data(): void
@@ -164,12 +156,10 @@ class MasterJfListStatsTest extends TestCase
 
         $component = Livewire::test(ListMasterJfs::class)
             ->assertSeeLivewire(MasterJfNumbersOverview::class)
-            ->assertSee('Total Master JF')
-            ->assertSee('5')
+            ->assertSeeInOrder(['Total Master JF', '5'])
             ->filterTable('status', ClientStatus::Active->value);
 
         Livewire::test(MasterJfNumbersOverview::class, $component->instance()->getWidgetData())
-            ->assertSee('Total Master JF')
-            ->assertSee('2');
+            ->assertSeeInOrder(['Total Master JF', '2']);
     }
 }

@@ -17,22 +17,28 @@ use Illuminate\Database\Eloquent\Model;
 
 class ClientMatchingService
 {
-    public function findMasterByNip(string $nip): ?MasterJf
+    /** @return array{name: ?string, academic_title: ?string} */
+    public static function splitNameAndTitle(?string $fullName): array
     {
-        $master = MasterJf::where('nip', $nip)->first();
-
-        if ($master && ! empty($master->nama)) {
-            $master->clean_name = $master->nama;
-            $master->academic_title = null;
-
-            if (str_contains($master->nama, ',')) {
-                $parts = explode(',', $master->nama, 2);
-                $master->clean_name = trim($parts[0]);
-                $master->academic_title = trim($parts[1]);
-            }
+        if (blank($fullName)) {
+            return ['name' => null, 'academic_title' => null];
         }
 
-        return $master;
+        if (str_contains($fullName, ',')) {
+            $parts = explode(',', $fullName, 2);
+
+            return [
+                'name' => trim($parts[0]),
+                'academic_title' => trim($parts[1]),
+            ];
+        }
+
+        return ['name' => trim($fullName), 'academic_title' => null];
+    }
+
+    public function findMasterByNip(string $nip): ?MasterJf
+    {
+        return MasterJf::where('nip', $nip)->first();
     }
 
     public function applyMasterData(Client $client, MasterJf $master): void
@@ -66,12 +72,11 @@ class ClientMatchingService
             }
 
             if (! $levelId) {
-                $level = CRoleLevel::where('c_role_id', $roleId)
-                    ->get()
-                    ->first(function ($cLevel) use ($rawJabatan) {
-                        return stripos($rawJabatan, $cLevel->level) !== false;
-                    });
-                $levelId = $level?->id ?? 1;
+                $levels = CRoleLevel::where('c_role_id', $roleId)->orderBy('id')->get();
+                $level = $levels->first(function ($cLevel) use ($rawJabatan) {
+                    return stripos($rawJabatan, $cLevel->level) !== false;
+                });
+                $levelId = $level?->id ?? $levels->first()?->id;
             }
 
             $client->c_role_level_id = $levelId;
@@ -107,12 +112,18 @@ class ClientMatchingService
             }
         }
 
-        if ($master->status instanceof ClientStatus) {
-            $client->status = $master->status;
+        $rawAttrStatus = $master->getAttributes()['status'] ?? null;
+        if ($rawAttrStatus instanceof ClientStatus) {
+            $client->status = $rawAttrStatus;
+        } elseif ($rawAttrStatus !== null && ClientStatus::tryFrom((string) $rawAttrStatus) !== null) {
+            $client->status = ClientStatus::from((string) $rawAttrStatus);
         } else {
-            $rawStatus = strtolower((string) ($master->status ?? ''));
+            $rawStatus = strtolower((string) ($rawAttrStatus ?? ''));
             $client->status = match (true) {
-                str_contains($rawStatus, 'aktif') || str_contains($rawStatus, 'active') => ClientStatus::Active,
+                str_contains($rawStatus, 'tidak aktif')
+                    || str_contains($rawStatus, 'non aktif')
+                    || str_contains($rawStatus, 'non-aktif')
+                    || str_contains($rawStatus, 'inactive') => null,
 
                 str_contains($rawStatus, 'undur') || str_contains($rawStatus, 'resign') => ClientStatus::NonActive_Resign,
 
@@ -125,6 +136,8 @@ class ClientMatchingService
                 str_contains($rawStatus, 'luar jabatan') || str_contains($rawStatus, 'external') => ClientStatus::NonActive_ExternalAssignment,
 
                 str_contains($rawStatus, 'tidak memenuhi') || str_contains($rawStatus, 'requirement') => ClientStatus::NonActive_DoesntMeetRoleRequirement,
+
+                str_contains($rawStatus, 'aktif') || str_contains($rawStatus, 'active') => ClientStatus::Active,
 
                 default => null,
             };
@@ -152,17 +165,20 @@ class ClientMatchingService
         $cleanInstansi = self::cleanAgencyName($instansi);
         $agencies = self::agencies($modelClass);
 
-        $agency = $agencies->first(fn (Model $agency) => $agency->name === $cleanUnitKerja);
-        if (! $agency && $cleanInstansi !== '') {
-            $agency = $agencies->first(fn (Model $agency) => $agency->name === $cleanInstansi);
+        $unitNeedle = strtolower($cleanUnitKerja);
+        $instansiNeedle = strtolower($cleanInstansi);
+
+        $agency = $unitNeedle !== ''
+            ? $agencies->first(fn (Model $agency) => strtolower((string) $agency->name) === $unitNeedle)
+            : null;
+        if (! $agency && $instansiNeedle !== '') {
+            $agency = $agencies->first(fn (Model $agency) => strtolower((string) $agency->name) === $instansiNeedle);
         }
-        if (! $agency && $cleanUnitKerja !== '') {
-            $needle = strtolower($cleanUnitKerja);
-            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $needle));
+        if (! $agency && $unitNeedle !== '') {
+            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $unitNeedle));
         }
-        if (! $agency && $cleanInstansi !== '') {
-            $needle = strtolower($cleanInstansi);
-            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $needle));
+        if (! $agency && $instansiNeedle !== '') {
+            $agency = $agencies->first(fn (Model $agency) => str_contains(strtolower((string) $agency->name), $instansiNeedle));
         }
 
         return $agency;
@@ -222,12 +238,14 @@ class ClientMatchingService
         }
 
         // 4. RegDepartment check
-        $needle = strtolower($instansi);
-        $matchesDepartment = self::agencies(RegDepartment::class)->contains(
-            fn (RegDepartment $department) => str_contains(strtolower((string) $department->name), $needle)
-        );
-        if ($matchesDepartment) {
-            return ['central', RegDepartment::class];
+        $needle = trim(strtolower($instansi));
+        if ($needle !== '') {
+            $matchesDepartment = self::agencies(RegDepartment::class)->contains(
+                fn (RegDepartment $department) => str_contains(strtolower((string) $department->name), $needle)
+            );
+            if ($matchesDepartment) {
+                return ['central', RegDepartment::class];
+            }
         }
 
         // Default

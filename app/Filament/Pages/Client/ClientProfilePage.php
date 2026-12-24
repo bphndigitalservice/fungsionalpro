@@ -61,7 +61,7 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
         ['detail', 'sk_latest_grade_file'],
     ];
 
-    public static ?Client $record;
+    public ?Client $record = null;
 
     public ?array $data = [];
 
@@ -125,7 +125,7 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
                                 ->collapsible()
                                 ->schema([
                                     Forms\Components\Group::make()
-                                        ->schema(ClientResource::getClientBasicInformationForm(fn () => static::getRecord()))
+                                        ->schema(ClientResource::getClientBasicInformationForm(fn (?Client $record) => $record ?? Client::current()))
                                         ->columnSpan(5),
                                 ])->columnSpan(['lg' => fn (?Client $record) => $record === null ? 3 : 2]),
 
@@ -145,8 +145,8 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
     {
         $data = $this->resolveRecord();
 
-        if (static::$record?->is_profile_draft && filled(static::$record->profile_draft_data)) {
-            $draftData = $this->sanitizeDraftData(static::$record->profile_draft_data, stripNullFiles: true);
+        if ($this->record?->is_profile_draft && filled($this->record->profile_draft_data)) {
+            $draftData = $this->sanitizeDraftData($this->record->profile_draft_data, stripNullFiles: true);
             $data = array_replace_recursive($data, $draftData);
         }
 
@@ -191,15 +191,15 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
 
     protected function resolveRecord(): array
     {
-        if (is_null(static::$record)) {
+        if (is_null($this->record)) {
             return [];
         }
 
         return [
-            ...static::$record->attributesToArray(),
-            'identity' => static::$record->identity->attributesToArray() ?? [],
-            'education' => static::$record->education?->attributesToArray() ?? [],
-            'detail' => static::$record->detail?->attributesToArray() ?? [],
+            ...$this->record->attributesToArray(),
+            'identity' => $this->record->identity?->attributesToArray() ?? [],
+            'education' => $this->record->education?->attributesToArray() ?? [],
+            'detail' => $this->record->detail?->attributesToArray() ?? [],
         ];
     }
 
@@ -227,6 +227,8 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
      */
     public function saveDraft(): void
     {
+        abort_unless(static::canAccess(), 403);
+
         try {
             $this->beginDatabaseTransaction();
 
@@ -239,13 +241,13 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
             $data = $this->sanitizeDraftData($this->form->getRawState());
 
             if (is_null($this->getRecord())) {
-                static::$record = Client::create([
+                $this->record = Client::create([
                     'user_id' => auth('web')->user()->id,
                     'is_profile_draft' => true,
                     'profile_draft_data' => $data,
                 ]);
             } else {
-                static::$record->update([
+                $this->record->update([
                     'is_profile_draft' => true,
                     'profile_draft_data' => $data,
                 ]);
@@ -283,7 +285,7 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
 
             $data = $this->form->getState();
             $data = $this->mutateFormDataBeforeSave($data);
-            static::$record = $this->handleSave($data);
+            $this->record = $this->handleSave($data);
 
             $this->commitDatabaseTransaction();
 
@@ -309,32 +311,12 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
         $data['is_profile_draft'] = false;
         $data['profile_draft_data'] = null;
 
-        if (filled($data['type'] ?? null)) {
-            $data['agency_type'] = match ($data['type']) {
-                ClientCluster::Central->value => RegDepartment::class,
-                ClientCluster::LocalProvince->value => RegProvince::class,
-                ClientCluster::LocalRegency->value => RegRegency::class,
-            };
-
-            $data['echelon_type'] = match ($data['type']) {
-                ClientCluster::Central->value => RegDepartmentEchelon1::class,
-                ClientCluster::LocalProvince->value => RegProvince::class,
-                ClientCluster::LocalRegency->value => RegRegency::class,
-            };
-
-            if ($data['type'] === ClientCluster::Central->value) {
-                $data['echelon_x_text'] = null;
-            } else {
-                $data['echelon_id'] = null;
-            }
-        }
-
-        return $data;
+        return ClientCluster::applyAgencyAndEchelonMutation($data);
     }
 
     protected function mutateDataBeforeFill(array $data): array
     {
-        if (is_null(static::$record)) {
+        if (is_null($this->record)) {
             $data['name'] = auth('web')->user()->name;
         }
 
@@ -364,13 +346,13 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
 
     protected function update(array $data): Client
     {
-        static::$record->update($data);
+        $this->record->update($data);
 
-        $this->form->model(static::$record)->saveRelationships();
+        $this->form->model($this->record)->saveRelationships();
 
-        event(new ClientProfileUpdated(static::$record));
+        event(new ClientProfileUpdated($this->record));
 
-        return static::$record;
+        return $this->record;
     }
 
     public function getClientProfileSavedNotification(): ?Notification
@@ -385,12 +367,18 @@ class ClientProfilePage extends Page implements HasForms, HasInfolists
             ->title($title);
     }
 
-    public static function getRecord(): ?Client
+    public function getRecord(): ?Client
     {
-        $record = Client::with(['education', 'identity', 'detail'])->where('user_id', auth('web')->user()->id)->first();
-        self::$record = $record;
+        $user = auth('web')->user();
+        if ($user === null) {
+            return $this->record = null;
+        }
 
-        return static::$record;
+        $this->record = Client::with(['education', 'identity', 'detail'])
+            ->where('user_id', $user->id)
+            ->first();
+
+        return $this->record;
     }
 
     public function saveDraftAction(): Action

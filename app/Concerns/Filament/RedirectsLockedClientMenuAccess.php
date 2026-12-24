@@ -27,7 +27,13 @@ trait RedirectsLockedClientMenuAccess
     public function authorizeAccess(): void
     {
         if (method_exists(static::class, 'getResource')) {
-            $allowed = static::getResource()::canCreate();
+            $resource = static::getResource();
+            $allowed = match (true) {
+                $this instanceof \Filament\Resources\Pages\CreateRecord => $resource::canCreate(),
+                $this instanceof \Filament\Resources\Pages\EditRecord => $resource::canEdit($this->getRecord()),
+                $this instanceof \Filament\Resources\Pages\ViewRecord => $resource::canView($this->getRecord()),
+                default => $resource::canViewAny(),
+            };
         } else {
             $allowed = static::canAccess();
         }

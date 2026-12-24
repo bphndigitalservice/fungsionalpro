@@ -50,6 +50,7 @@ class PengajuanUkomPage extends Page implements HasForms
         }
 
         $application = $this->currentApplication();
+        $rejectedNotice = $application === null ? $this->latestRejectedApplication() : null;
         $snapshot = UkomApplication::snapshotFromUser(auth()->user());
         $documents = [];
 
@@ -70,8 +71,8 @@ class PengajuanUkomPage extends Page implements HasForms
             'type' => $application?->type?->value ?? (auth()->user()->isActiveCalonJf() ? null : $snapshot['type']?->value ?? $snapshot['type']),
             'agency_id' => $application?->agency_id ?? (auth()->user()->isActiveCalonJf() ? null : $snapshot['agency_id']),
             'claims_new_degree' => $application?->claims_new_degree ?? false,
-            'status' => $application?->status?->value,
-            'rejection_reason' => $application?->rejection_reason,
+            'status' => $application?->status?->value ?? $rejectedNotice?->status?->value,
+            'rejection_reason' => $application?->rejection_reason ?? $rejectedNotice?->rejection_reason,
             'documents' => $documents,
         ]);
     }
@@ -241,6 +242,15 @@ class PengajuanUkomPage extends Page implements HasForms
             ->with('documents')
             ->where('user_id', auth()->id())
             ->open()
+            ->first();
+    }
+
+    private function latestRejectedApplication(): ?UkomApplication
+    {
+        return UkomApplication::query()
+            ->where('user_id', auth()->id())
+            ->where('status', UkomApplicationStatus::Rejected)
+            ->latest('id')
             ->first();
     }
 

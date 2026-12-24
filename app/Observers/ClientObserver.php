@@ -49,10 +49,11 @@ class ClientObserver
             : 'male';
 
         $user = User::find($client->user_id);
+        $parts = ClientMatchingService::splitNameAndTitle($master?->nama);
 
         $client->identity()->create([
-            'name'           => $master->nama ?? ($user->name ?? 'User'),
-            'academic_title' => $master->academic_title ?? null,
+            'name'           => $parts['name'] ?? ($user->name ?? 'User'),
+            'academic_title' => $parts['academic_title'],
             'gender'         => $extractedGender ?? 'male',
             'address'        => '-',
             'phone_number'   => '-',

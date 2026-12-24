@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class RegDepartmentEchelon1 extends Model
 {
@@ -21,8 +21,8 @@ class RegDepartmentEchelon1 extends Model
         return $this->belongsTo(RegDepartment::class, 'department_id', 'id');
     }
 
-    public function access(): MorphOne
+    public function access(): MorphMany
     {
-        return $this->morphOne(VerifierAccess::class, 'access');
+        return $this->morphMany(VerifierAccess::class, 'entity');
     }
 }

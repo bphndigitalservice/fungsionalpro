@@ -67,20 +67,23 @@ class ClientActivityTableTest extends TestCase
         $accepted = ClientActivity::query()->create([
             'client_id' => $client->id,
             'title' => 'Kegiatan Diterima',
-            'is_verified' => Acceptance::Accept,
         ]);
+        $accepted->forceFill([
+            'is_verified' => Acceptance::Accept,
+        ])->save();
 
         $rejected = ClientActivity::query()->create([
             'client_id' => $client->id,
             'title' => 'Kegiatan Ditolak',
+        ]);
+        $rejected->forceFill([
             'is_verified' => Acceptance::Reject,
             'verification_note' => 'Berkas tidak lengkap',
-        ]);
+        ])->save();
 
         $pending = ClientActivity::query()->create([
             'client_id' => $client->id,
             'title' => 'Kegiatan Pending',
-            'is_verified' => null,
         ]);
 
         Livewire::test(ClientActivityTable::class, ['record' => $client])

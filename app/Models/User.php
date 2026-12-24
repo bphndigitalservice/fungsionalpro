@@ -2,11 +2,9 @@
 
 namespace App\Models;
 
-use App\Concerns\Verifier\InteractWithClientData;
 use App\Enums\SystemRole;
 use BezhanSalleh\FilamentShield\Traits\HasPanelShield;
 use Filament\Models\Contracts\FilamentUser;
-use Filament\Notifications\Notification;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,13 +12,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Traits\HasRoles;
 use Tapp\FilamentInvite\Notifications\SetPassword;
 
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     use HasFactory, HasPanelShield, HasRoles, Notifiable;
-    use InteractWithClientData;
 
     /**
      * The attributes that are mass assignable.
@@ -129,5 +128,10 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function adminAccesses(): HasMany
     {
         return $this->hasMany(AdminAccess::class, 'user_id', 'id');
+    }
+
+    public function verifierAccesses(): HasMany
+    {
+        return $this->hasMany(VerifierAccess::class, 'user_id', 'id');
     }
 }

@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <x-filament-panels::form
         :wire:key="$this->getId() . '.forms.' . $this->getFormStatePath()"
-        wire:submit="submit"
+        wire:submit="update"
     >
         {{ $this->form }}
 

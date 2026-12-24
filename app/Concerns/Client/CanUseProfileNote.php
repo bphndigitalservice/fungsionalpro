@@ -14,7 +14,7 @@ trait CanUseProfileNote
             return null;
         }
 
-        return VClientNote::where('client_id', $this->getClientId())->first()->verifier_notes;
+        return VClientNote::where('client_id', $this->getClientId())->first()?->verifier_notes;
     }
 
     public function getVerificationNote(): Verified
@@ -29,7 +29,7 @@ trait CanUseProfileNote
     public function getClientId(): ?string
     {
         if (auth()->user()->isActiveClient()) {
-            return Client::where('user_id', auth()->user()->id)->first()->id;
+            return Client::where('user_id', auth()->user()->id)->first()?->id;
         }
 
         return null;

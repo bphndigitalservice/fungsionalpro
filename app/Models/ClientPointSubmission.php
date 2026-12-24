@@ -6,12 +6,14 @@ use App\Enums\Acceptance;
 use App\Enums\PointSubmissionPeriod;
 use App\Enums\PointSubmissionStatus;
 use App\Events\PointSubmissionAccepted;
+use App\Events\PointSubmissionRejected;
 use App\Models\Concern\BelongsToClient;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class ClientPointSubmission extends Model
 {
@@ -60,43 +62,73 @@ class ClientPointSubmission extends Model
         ];
     }
 
-    public function verify(bool $accept, ?string $note): void
+    public function verify(bool $accept, ?string $note): bool
     {
         if ($accept) {
-            $this->accept($note);
-
-            return;
+            return $this->accept($note);
         }
 
-        $this->reject($note);
+        return $this->reject($note);
     }
 
-    public function accept(?string $note): void
+    public function accept(?string $note): bool
     {
-        $data = $this->prepareVerificationData(true);
+        $transitioned = DB::transaction(function () use ($note): bool {
+            $locked = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
-        if (! is_null($note)) {
-            $data['verifier_note'] = $note;
+            if ($locked->status !== PointSubmissionStatus::Submitted) {
+                return false;
+            }
+
+            $data = $this->prepareVerificationData(true);
+
+            if (! is_null($note)) {
+                $data['verifier_note'] = $note;
+            }
+
+            $locked->update($data);
+            $this->setRawAttributes($locked->getAttributes(), true);
+
+            return true;
+        });
+
+        if (! $transitioned) {
+            return false;
         }
-
-        $this->update($data);
 
         event(new PointSubmissionAccepted($this));
+
+        return true;
     }
 
-
-    public function reject(?string $note): void
+    public function reject(?string $note): bool
     {
-        $data = $this->prepareVerificationData(false);
+        $verifierNote = $note ?? 'No reason provided';
 
-        // Provide a default note if null to avoid DB errors
-        $data['verifier_note'] = $note ?? 'No reason provided';
+        $transitioned = DB::transaction(function () use ($verifierNote): bool {
+            $locked = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
-        unset($data['verified_at']);
-        $data['status'] = PointSubmissionStatus::ShouldRevise;
+            if ($locked->status !== PointSubmissionStatus::Submitted) {
+                return false;
+            }
 
-        $this->update($data);
+            $data = $this->prepareVerificationData(false);
+            $data['verifier_note'] = $verifierNote;
+            unset($data['verified_at']);
+            $data['status'] = PointSubmissionStatus::ShouldRevise;
 
-        event(new \App\Events\PointSubmissionRejected($this, $data['verifier_note']));
+            $locked->update($data);
+            $this->setRawAttributes($locked->getAttributes(), true);
+
+            return true;
+        });
+
+        if (! $transitioned) {
+            return false;
+        }
+
+        event(new PointSubmissionRejected($this, $verifierNote));
+
+        return true;
     }
 }

@@ -2,15 +2,13 @@
 
 namespace App\Filament\Exports;
 
+use App\Enums\Acceptance;
 use App\Filament\Resources\ClientActivityResource;
-use App\Models\Client;
 use App\Models\ClientActivity;
+use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
-use Carbon\Carbon;
-// Import OpenSpout Styling components
-use OpenSpout\Common\Entity\Style\CellAlignment;
 use OpenSpout\Common\Entity\Style\Style;
 
 class ClientActivityExporter extends Exporter
@@ -19,68 +17,59 @@ class ClientActivityExporter extends Exporter
 
     public static function getColumns(): array
     {
-        $roleId = Client::current()?->c_role_id;
-        $columns = [];
-
-        if ($roleId != 1) {
-            $columns[] = ExportColumn::make('jenis_kegiatan')
+        return [
+            ExportColumn::make('jenis_kegiatan')
                 ->label('Jenis Kegiatan')
-                ->formatStateUsing(fn ($state) => ClientActivityResource::getJenisKegiatanOptions()[(int)$state] ?? '-');
-        }
+                ->formatStateUsing(fn ($state) => $state !== null ? (ClientActivityResource::getJenisKegiatanOptions()[(int) $state] ?? '-') : '-'),
 
-        $columns[] = ExportColumn::make('title')
-            ->label('Nama Kegiatan');
+            ExportColumn::make('title')
+                ->label('Nama Kegiatan'),
 
-        if ($roleId != 1) {
-            $columns[] = ExportColumn::make('regProvince.name')
+            ExportColumn::make('regProvince.name')
                 ->label('Provinsi Pelaksanaan')
-                ->default('-');
-        }
+                ->default('-'),
 
-        $columns[] = ExportColumn::make('start_period')
-            ->label('Tanggal Mulai')
-            ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('d-m-Y') : '-');
+            ExportColumn::make('start_period')
+                ->label('Tanggal Mulai')
+                ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('d-m-Y') : '-'),
 
-        if ($roleId != 2) {
-            $columns[] = ExportColumn::make('end_period')
+            ExportColumn::make('end_period')
                 ->label('Tanggal Selesai')
-                ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('d-m-Y') : '-');
-        }
+                ->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('d-m-Y') : '-'),
 
-        if ($roleId != 1) {
-            $columns[] = ExportColumn::make('jam')
+            ExportColumn::make('jam')
                 ->label('Waktu/Jam')
-                ->getStateUsing(fn (ClientActivity $record) =>
-                    $record->start_time && $record->end_time
-                        ? Carbon::parse($record->start_time)->format('H:i') . ' - ' . Carbon::parse($record->end_time)->format('H:i')
-                        : '-'
-                );
+                ->getStateUsing(fn (ClientActivity $record) => $record->start_time && $record->end_time
+                    ? Carbon::parse($record->start_time)->format('H:i').' - '.Carbon::parse($record->end_time)->format('H:i')
+                    : '-'),
 
-            $columns[] = ExportColumn::make('activity_details.lokasi')
-                ->label('Lokasi / Tempat');
+            ExportColumn::make('activity_details.lokasi')
+                ->label('Lokasi / Tempat')
+                ->default('-'),
 
-            $columns[] = ExportColumn::make('activity_details.jumlah_peserta')
+            ExportColumn::make('activity_details.jumlah_peserta')
                 ->label('Jumlah Peserta')
-                ->formatStateUsing(fn ($state) => $state ? number_format((int)$state, 0, ',', '.') : '0');
+                ->formatStateUsing(fn ($state) => $state ? number_format((int) $state, 0, ',', '.') : '-'),
 
-            $columns[] = ExportColumn::make('activity_details.penerima')
-                ->label('Penerima Manfaat');
+            ExportColumn::make('activity_details.penerima')
+                ->label('Penerima Manfaat')
+                ->default('-'),
 
-            $columns[] = ExportColumn::make('activity_details.materi')
-                ->label('Materi / Kasus');
-        }
+            ExportColumn::make('activity_details.materi')
+                ->label('Materi / Kasus')
+                ->default('-'),
 
-        $columns[] = ExportColumn::make('description')
-            ->label('Deskripsi Lengkap');
+            ExportColumn::make('description')
+                ->label('Deskripsi Lengkap'),
 
-        $columns[] = ExportColumn::make('is_verified')
-            ->label('Status Verifikasi')
-            ->formatStateUsing(function ($state) {
-                if (is_null($state)) return 'Sedang Diverifikasi';
-                return $state ? 'Terverifikasi' : 'Ditolak';
-            });
-
-        return $columns;
+            ExportColumn::make('is_verified')
+                ->label('Status Verifikasi')
+                ->formatStateUsing(fn ($state) => match ($state) {
+                    Acceptance::Accept => 'Terverifikasi',
+                    Acceptance::Reject => 'Ditolak',
+                    default => 'Sedang Diverifikasi',
+                }),
+        ];
     }
 
     /**

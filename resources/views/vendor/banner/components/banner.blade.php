@@ -8,14 +8,33 @@
 >
     @if ($banner->isVisible())
         @php
-            $start_color = $banner->start_color;
-            $end_color = '';
+            $safeColor = static function (?string $color, string $fallback): string {
+                $value = trim((string) $color);
+                if (preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/', $value) === 1) {
+                    return $value;
+                }
+                if (preg_match('/^(?:rgb|hsl)a?\(\s*[0-9.%\s,\/]+\)$/i', $value) === 1) {
+                    return $value;
+                }
 
-            if ($banner->background_type === 'gradient') {
-                $end_color = $banner->end_color;
-            } else {
-                $end_color = $banner->start_color;
-            }
+                return $fallback;
+            };
+
+            $start_color = $safeColor($banner->start_color, '#111827');
+            $end_color = $banner->background_type === 'gradient'
+                ? $safeColor($banner->end_color, $start_color)
+                : $start_color;
+            $text_color = $safeColor($banner->text_color, '#FFFFFF');
+            $icon_color = $safeColor($banner->icon_color, '#FFFFFF');
+
+            $purifierConfig = \HTMLPurifier_Config::createDefault();
+            $purifierConfig->set('HTML.Allowed', 'a[href|title|target|rel],b,strong,i,em,u,br,span,p');
+            $purifierConfig->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
+            $purifierConfig->set('Attr.AllowedFrameTargets', ['_blank']);
+            $purifierConfig->set('HTML.TargetNoopener', true);
+            $purifierConfig->set('HTML.Nofollow', true);
+            $purifierConfig->set('Cache.DefinitionImpl', null);
+            $sanitizedContent = (new \HTMLPurifier($purifierConfig))->purify((string) $banner->content);
         @endphp
         <div
             x-title="banner-component"
@@ -42,7 +61,6 @@
                 },
                 hasBeenClosedByUser() {
                     let storedBanners = localStorage.getItem(this.storageKey)
-                    console.log(storedBanners, this.bannerId)
 
                     if (storedBanners) {
                         let parsedBanners = JSON.parse(storedBanners);
@@ -53,7 +71,7 @@
                 },
                 bannerId: '{{ $banner->id }}',
             }"
-            style="background-color: {{ $banner->start_color }}; background-image: linear-gradient(to right, {{ $start_color }}, {{ $end_color }}) ;color: {{ $banner->text_color ?? '#FFFFFF' }};"
+            style="background-color: {{ $start_color }}; background-image: linear-gradient(to right, {{ $start_color }}, {{ $end_color }}); color: {{ $text_color }};"
             id="{{ $banner->id }}"
             @class([
                'grid grid-cols-12 pl-6 py-2 pr-8',
@@ -65,13 +83,13 @@
                         <x-filament::icon
                             alias="banner::close"
                             :icon="$banner->icon"
-                            style="color: {{ $banner->icon_color ?? '#FFFFFF' }}"
+                            style="color: {{ $icon_color }}"
                             class="h-6 w-6 mr-2 text-gray-500 dark:text-gray-400 text-white"
                         />
                     @endif
                 </div>
                 <div>
-                    {!! $banner->content !!}
+                    {!! $sanitizedContent !!}
                 </div>
             </div>
             <div class="col-span-1 flex justify-end">

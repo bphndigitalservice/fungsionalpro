@@ -2,12 +2,14 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\ClientActivity;
+use App\Models\User;
+use App\Policies\Concerns\ChecksClientRecordAccess;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ClientActivityPolicy
 {
+    use ChecksClientRecordAccess;
     use HandlesAuthorization;
 
     public function viewAny(User $user): bool
@@ -17,7 +19,8 @@ class ClientActivityPolicy
 
     public function view(User $user, ClientActivity $clientActivity): bool
     {
-        return $user->can('view_client::activity');
+        return $user->can('view_client::activity')
+            && $this->canAccessClientRecord($user, $clientActivity);
     }
 
     public function create(User $user): bool
@@ -27,12 +30,14 @@ class ClientActivityPolicy
 
     public function update(User $user, ClientActivity $clientActivity): bool
     {
-        return $user->can('update_client::activity');
+        return $user->can('update_client::activity')
+            && $this->canAccessClientRecord($user, $clientActivity);
     }
 
     public function delete(User $user, ClientActivity $clientActivity): bool
     {
-        return $user->can('delete_client::activity');
+        return $user->can('delete_client::activity')
+            && $this->canAccessClientRecord($user, $clientActivity);
     }
 
     public function deleteAny(User $user): bool
@@ -42,7 +47,8 @@ class ClientActivityPolicy
 
     public function forceDelete(User $user, ClientActivity $clientActivity): bool
     {
-        return $user->can('force_delete_client::activity');
+        return $user->can('force_delete_client::activity')
+            && $this->canAccessClientRecord($user, $clientActivity);
     }
 
     public function forceDeleteAny(User $user): bool
@@ -52,7 +58,8 @@ class ClientActivityPolicy
 
     public function restore(User $user, ClientActivity $clientActivity): bool
     {
-        return $user->can('restore_client::activity');
+        return $user->can('restore_client::activity')
+            && $this->canAccessClientRecord($user, $clientActivity);
     }
 
     public function restoreAny(User $user): bool

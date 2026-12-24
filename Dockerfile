@@ -76,8 +76,8 @@ SHELL ["/bin/sh", "-eou", "pipefail", "-c"]
 RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime \
   && echo ${TZ} > /etc/timezone
 
-ARG IPE_VERSION=2.10.20
-ARG IPE_SHA256=d1eaf1a8a57fd36647ab46d55a781d49d3929aeaad038a1734793d3d21467de7
+ARG IPE_VERSION=2.13.4
+ARG IPE_SHA256=2f9a863fcf606b8180893334724f6bd5cb1581fbbe168d433432334d250b3161
 
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/download/${IPE_VERSION}/install-php-extensions /usr/local/bin/
 
@@ -129,7 +129,7 @@ RUN addgroup -g ${WWWGROUP} ${USER} \
     && cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini \
     && mkdir -p /var/log/supervisor /var/run/supervisor ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chown -R ${USER}:${USER} ${ROOT} /var/log/supervisor /var/run/supervisor \
-    && chmod -R a+rw ${ROOT}/storage ${ROOT}/bootstrap/cache \
+    && chmod -R ug+rwX ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chmod 750 /var/log/supervisor /var/run/supervisor
 
 USER ${USER}
@@ -247,7 +247,6 @@ RUN apk update; \
     && rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
 
 COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
-COPY --from=builder /usr/lib/libfbclient.so* /usr/lib/
 COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 COPY --from=supercronic /go/bin/supercronic /usr/bin/supercronic
 COPY --from=builder /etc/supercronic/laravel /etc/supercronic/laravel
@@ -257,7 +256,7 @@ RUN cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini \
     && adduser -D -h ${ROOT} -G ${USER} -u ${WWWUSER} -s /bin/sh ${USER} \
     && mkdir -p /var/log/supervisor /var/run/supervisor ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chown -R ${USER}:${USER} ${ROOT} /var/log/supervisor /var/run/supervisor \
-    && chmod -R a+rw ${ROOT}/storage ${ROOT}/bootstrap/cache \
+    && chmod -R ug+rwX ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chmod 750 /var/log/supervisor /var/run/supervisor
 
 COPY --from=builder --chown=${USER}:${USER} ${ROOT} ${ROOT}

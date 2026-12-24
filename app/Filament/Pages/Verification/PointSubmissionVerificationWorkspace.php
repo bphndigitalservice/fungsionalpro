@@ -31,6 +31,11 @@ class PointSubmissionVerificationWorkspace extends Page implements HasInfolists,
 
     protected User $verifier;
 
+    public function mount(): void
+    {
+        $this->loadDefaultActiveTab();
+    }
+
     public function table(Table $table): Table
     {
         return $table

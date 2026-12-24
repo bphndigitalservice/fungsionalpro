@@ -77,7 +77,7 @@ class ClientBasicIdentityPage extends BaseClientProfilePage
                     ->collapsible()
                     ->schema([
                         Forms\Components\Group::make()
-                            ->schema(ClientResource::getClientBasicInformationForm(fn () => static::getRecord()))
+                            ->schema(ClientResource::getClientBasicInformationForm(fn (?Client $record) => $record ?? Client::current()))
                             ->columnSpan(5),
                     ])->columnSpan(['lg' => fn (?Client $record) => $record === null ? 3 : 2]),
             ]);
@@ -98,30 +98,12 @@ class ClientBasicIdentityPage extends BaseClientProfilePage
     {
         $data['user_id'] = auth('web')->user()->id;
 
-        $data['agency_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartment::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        $data['echelon_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartmentEchelon1::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        if ($data['type'] === ClientCluster::Central->value) {
-            $data['echelon_x_text'] = null;
-        } else {
-            $data['echelon_id'] = null;
-        }
-
-        return $data;
+        return ClientCluster::applyAgencyAndEchelonMutation($data);
     }
 
     public function mutateDataBeforeFill(array $data): array
     {
-        if (is_null(static::$record)) {
+        if (is_null($this->record)) {
             $data['name'] = auth('web')->user()->name;
         }
 

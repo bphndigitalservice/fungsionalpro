@@ -33,25 +33,7 @@ class EditClient extends EditRecord
             $data['user_id'],
         );
 
-        $data['agency_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartment::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        $data['echelon_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartmentEchelon1::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        if ($data['type'] === ClientCluster::Central->value) {
-            $data['echelon_x_text'] = null;
-        } else {
-            $data['echelon_id'] = null;
-        }
-
-        return $data;
+        return ClientCluster::applyAgencyAndEchelonMutation($data);
     }
 
     protected function getHeaderActions(): array

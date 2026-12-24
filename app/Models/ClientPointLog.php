@@ -15,8 +15,8 @@ class ClientPointLog extends Model
     protected $guarded = ['id'];
 
 
-    public function bag(): BelongsTo
+    public function submission(): BelongsTo
     {
-        return $this->belongsTo(ClientPointSubmissionBag::class);
+        return $this->belongsTo(ClientPointSubmission::class, 'client_point_submissions_id', 'id');
     }
 }

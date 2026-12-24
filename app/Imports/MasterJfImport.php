@@ -71,11 +71,22 @@ class MasterJfImport implements ToCollection, WithHeadingRow
         [$type] = ClientMatchingService::determineAgencyInfo($instansi ?? '', $unitKerja ?? '');
 
         $jabatan = $row['jabatan'] ?? null;
+        $expectedRoleId = $this->template->roleId();
         $cRoleId = null;
         if ($jabatan) {
             if (stripos($jabatan, 'Analis Hukum') !== false) {
+                if ($expectedRoleId !== 1) {
+                    throw new Exception(
+                        'Import gagal: baris data Analis Hukum tidak sesuai dengan template '.$this->template->selectLabel().'. Nama: '.($row['nama'] ?? '-')
+                    );
+                }
                 $cRoleId = 1;
             } elseif (stripos($jabatan, 'Penyuluh Hukum') !== false) {
+                if ($expectedRoleId !== 2) {
+                    throw new Exception(
+                        'Import gagal: baris data Penyuluh Hukum tidak sesuai dengan template '.$this->template->selectLabel().'. Nama: '.($row['nama'] ?? '-')
+                    );
+                }
                 $cRoleId = 2;
             }
         }
@@ -123,12 +134,16 @@ class MasterJfImport implements ToCollection, WithHeadingRow
 
         $existing = MasterJf::query()
             ->whereIn('nip', array_keys($byNip))
-            ->get(['id', 'nip', 'agency_type', 'agency_id', 'province_id'])
+            ->get(['id', 'nip', 'c_role_id', 'agency_type', 'agency_id', 'province_id'])
             ->keyBy(fn (MasterJf $row) => (string) $row->nip);
 
+        $expectedRoleId = $this->template->roleId();
         $payloads = [];
         foreach ($byNip as $nip => $values) {
             $current = $existing->get($nip);
+            if ($current !== null && $current->c_role_id !== null && (int) $current->c_role_id !== $expectedRoleId) {
+                throw new Exception("Import gagal: NIP {$nip} terdaftar pada jabatan fungsional lain.");
+            }
             $payloads[] = [
                 'nip' => $values['nip'],
                 'nama' => $values['nama'],

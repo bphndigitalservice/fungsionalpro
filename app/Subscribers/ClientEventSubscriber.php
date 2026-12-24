@@ -60,7 +60,7 @@ class ClientEventSubscriber
         DB::beginTransaction();
         try {
             $client->forceFill([
-                'is_verified' => Verified::Unverified,
+                'is_verified' => Verified::Rejected,
             ])->save();
 
             VClientNote::updateOrCreate([
@@ -71,22 +71,25 @@ class ClientEventSubscriber
             ]);
 
             DB::commit();
-
-            if ($client->user) {
-                $client->user->notify(new IdentityVerificationNotification(
-                    $client,
-                    'rejected',
-                    $event->getVerifierNotes()
-                ));
-            }
-
-            ProcessRejectedProfile::dispatch($client->user->email,
-                $client->crole->role_name,
-                $event->getVerifierNotes());
-
-        } catch (\Exception $exception) {
-            Log::error($exception->getMessage(), ['client_id' => $client->id]);
+        } catch (\Throwable $exception) {
             DB::rollBack();
+            Log::error($exception->getMessage(), ['client_id' => $client->id]);
+
+            return;
+        }
+
+        if ($client->user) {
+            $client->user->notify(new IdentityVerificationNotification(
+                $client,
+                'rejected',
+                $event->getVerifierNotes()
+            ));
+
+            ProcessRejectedProfile::dispatch(
+                $client->user->email,
+                $client->crole?->role_name ?? '',
+                $event->getVerifierNotes() ?? '',
+            );
         }
 
     }

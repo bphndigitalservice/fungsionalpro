@@ -11,6 +11,8 @@ use Filament\Infolists\Concerns\InteractsWithInfolists;
 use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Infolists\Infolist;
 use Filament\Infolists\Components\Section;
+use App\Models\Client;
+use App\Services\ClientAccessService;
 use Hugomyb\FilamentMediaAction\Infolists\Components\Actions\MediaAction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -21,10 +23,15 @@ class ClientEducationInfolist extends Component implements HasForms, HasInfolist
     use InteractsWithInfolists;
     use InteractsWithForms;
 
-    protected ?Model $record;
+    public ?Client $record = null;
 
-    public function mount(?Model $record = null): void
+    public function mount(?Client $record = null): void
     {
+        if ($record !== null) {
+            $user = auth()->user();
+            abort_unless($user !== null && app(ClientAccessService::class)->canAccess($user, $record), 403);
+        }
+
         $this->record = $record;
     }
 

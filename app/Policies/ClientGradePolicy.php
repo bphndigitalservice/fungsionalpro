@@ -2,12 +2,14 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\ClientGrade;
+use App\Models\User;
+use App\Policies\Concerns\ChecksClientRecordAccess;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ClientGradePolicy
 {
+    use ChecksClientRecordAccess;
     use HandlesAuthorization;
 
     /**
@@ -23,7 +25,8 @@ class ClientGradePolicy
      */
     public function view(User $user, ClientGrade $clientGrade): bool
     {
-        return $user->can('view_client::grade');
+        return $user->can('view_client::grade')
+            && $this->canAccessClientRecord($user, $clientGrade);
     }
 
     /**
@@ -39,7 +42,8 @@ class ClientGradePolicy
      */
     public function update(User $user, ClientGrade $clientGrade): bool
     {
-        return $user->can('update_client::grade');
+        return $user->can('update_client::grade')
+            && $this->canAccessClientRecord($user, $clientGrade);
     }
 
     /**
@@ -47,7 +51,8 @@ class ClientGradePolicy
      */
     public function delete(User $user, ClientGrade $clientGrade): bool
     {
-        return $user->can('delete_client::grade');
+        return $user->can('delete_client::grade')
+            && $this->canAccessClientRecord($user, $clientGrade);
     }
 
     /**
@@ -63,7 +68,8 @@ class ClientGradePolicy
      */
     public function forceDelete(User $user, ClientGrade $clientGrade): bool
     {
-        return $user->can('force_delete_client::grade');
+        return $user->can('force_delete_client::grade')
+            && $this->canAccessClientRecord($user, $clientGrade);
     }
 
     /**
@@ -79,7 +85,8 @@ class ClientGradePolicy
      */
     public function restore(User $user, ClientGrade $clientGrade): bool
     {
-        return $user->can('restore_client::grade');
+        return $user->can('restore_client::grade')
+            && $this->canAccessClientRecord($user, $clientGrade);
     }
 
     /**

@@ -39,16 +39,16 @@ class MasterJfResource extends Resource
         $user = auth()->user();
         $query = parent::getEloquentQuery()->with('agenciable');
 
-        if ($user && $user->isSuperAdmin()) {
+        if ($user === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($user->isSuperAdmin()) {
             return $query;
         }
 
-        $allowedRoleIds = $user->adminAccesses()->pluck('c_role_id');
-
-        $query->whereIn('c_role_id', $allowedRoleIds);
-
-        if ($user->hasSystemRole(SystemRole::AdminInstansi) && ! $user->hasSystemRole(SystemRole::Admin)) {
-            $query->whereExists(function ($sub) use ($user): void {
+        if ($user->hasAnySystemRole(SystemRole::Admin, SystemRole::AdminInstansi)) {
+            return $query->whereExists(function ($sub) use ($user): void {
                 $sub->selectRaw('1')
                     ->from('admin_accesses as aa')
                     ->whereColumn('aa.c_role_id', 'master_jf.c_role_id')
@@ -63,7 +63,28 @@ class MasterJfResource extends Resource
             });
         }
 
-        return $query;
+        if ($user->hasAnySystemRole(
+            SystemRole::Verifier,
+            SystemRole::AdminRegional,
+            SystemRole::AdminPusat,
+            SystemRole::AdminSdmBphn,
+        )) {
+            return $query->whereExists(function ($sub) use ($user): void {
+                $sub->selectRaw('1')
+                    ->from('verifier_accesses as va')
+                    ->whereColumn('va.c_role_id', 'master_jf.c_role_id')
+                    ->where('va.user_id', $user->id)
+                    ->where(function ($scope): void {
+                        $scope->whereNull('va.entity_id')
+                            ->orWhere(function ($entity): void {
+                                $entity->whereColumn('va.entity_type', 'master_jf.agency_type')
+                                    ->whereColumn('va.entity_id', 'master_jf.agency_id');
+                            });
+                    });
+            });
+        }
+
+        return $query->whereRaw('1 = 0');
     }
 
     public static function form(Form $form): Form
@@ -169,16 +190,16 @@ class MasterJfResource extends Resource
                 Tables\Columns\TextColumn::make('grade.clean_name')
                     ->label('Golongan/Ruang')
                     ->searchable(['grade_code', 'grade_name'])
-                    ->sortable(),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('reg_grade_id', $direction)),
                 Tables\Columns\TextColumn::make('cRole.role_name')
                     ->label('Jabatan Fungsional')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('jenjang_display')
-                    ->getStateUsing(fn ($record) => preg_replace('/^(Penyuluh Hukum|Analis Hukum)\s+/i', '', $record->jabatan))
+                    ->getStateUsing(fn ($record) => preg_replace('/^(Penyuluh Hukum|Analis Hukum)\s+/i', '', (string) ($record->jabatan ?? '')))
                     ->label('Jenjang')
                     ->searchable(['jabatan'])
-                    ->sortable(),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('jabatan', $direction)),
                 Tables\Columns\TextColumn::make('unit_kerja')
                     ->label('Unit Kerja')
                     ->searchable()
@@ -260,17 +281,17 @@ class MasterJfResource extends Resource
                     })
                     ->searchable(),
                 Tables\Filters\SelectFilter::make('instansi')
-                    ->options(fn (): array => MasterJf::distinctOptions('instansi'))
+                    ->options(fn (): array => MasterJf::distinctOptions('instansi', static::getEloquentQuery()))
                     ->searchable()
                     ->multiple(),
                 Tables\Filters\SelectFilter::make('unit_kerja')
                     ->label('Unit Kerja')
-                    ->options(fn (): array => MasterJf::distinctOptions('unit_kerja'))
+                    ->options(fn (): array => MasterJf::distinctOptions('unit_kerja', static::getEloquentQuery()))
                     ->searchable()
                     ->multiple(),
                 Tables\Filters\SelectFilter::make('provinsi')
                     ->label('Provinsi')
-                    ->options(fn (): array => MasterJf::distinctOptions('provinsi'))
+                    ->options(fn (): array => MasterJf::distinctOptions('provinsi', static::getEloquentQuery()))
                     ->searchable()
                     ->multiple(),
 

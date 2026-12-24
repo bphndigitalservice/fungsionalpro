@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Deploy extends Command
 {
@@ -26,48 +27,59 @@ class Deploy extends Command
      */
     public function handle(): void
     {
-
         $this->info('Installing FungsionalPro ...');
 
-        // 1. Migrate region reference
+        // 1. Migrate tables first so schema checks succeed on fresh DBs
+        $this->call('migrate');
+
+        // 2. Seed region reference SQL files if tables are empty
         $this->migrateRegionReference();
 
-        // 2. Migrate the rest of remaining tables and its seeds
-        $this->call('migrate');
         $this->call('shield:install', [
-            '--fresh',
+            '--minimal' => true,
         ]);
         $this->call('db:seed');
-
     }
 
     public function migrateRegionReference(): void
     {
-        if ($this->isRegionDatabaseDoesntExists()) {
-            $sqlPath = database_path('sql');
-            // Whitelist of allowed SQL files to prevent unauthorized execution
-            $allowedFiles = [
-                'regions.sql',
-                'seed_data.sql',
-                'provinces.sql',
-                'regencies.sql',
-            ];
+        if (! $this->isRegionDatabaseDoesntExists()) {
+            return;
+        }
 
-            foreach (glob($sqlPath.DIRECTORY_SEPARATOR.'*.sql') as $sql) {
-                $filename = basename($sql);
-                if (!in_array($filename, $allowedFiles, true)) {
-                    $this->warn("Skipping unauthorized SQL file: {$filename}");
-                    continue;
-                }
+        $sqlPath = database_path('sql');
+        $allowedFiles = [
+            '01_table_reg_provinces.sql',
+            '02_table_reg_regencies.sql',
+            '03_table_reg_districts.sql',
+            '04_seed_reg_provinces.sql',
+            '05_seed_reg_regencies.sql',
+        ];
 
-                $this->info("Migrating {$sql}");
-                DB::unprepared(file_get_contents($sql));
+        $files = glob($sqlPath.DIRECTORY_SEPARATOR.'*.sql') ?: [];
+        sort($files);
+
+        foreach ($files as $sql) {
+            $filename = basename($sql);
+            if (! in_array($filename, $allowedFiles, true)) {
+                $this->warn("Skipping unauthorized SQL file: {$filename}");
+
+                continue;
             }
+
+            $this->info("Migrating {$sql}");
+            DB::unprepared(file_get_contents($sql));
         }
     }
 
     public function isRegionDatabaseDoesntExists(): bool
     {
-        return DB::table('reg_provinces')->doesntExist() && DB::table('reg_regencies')->doesntExist() && DB::table('reg_districts')->doesntExist();
+        foreach (['reg_provinces', 'reg_regencies', 'reg_districts'] as $table) {
+            if (Schema::hasTable($table) && DB::table($table)->exists()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -16,23 +16,7 @@ class CreateClient extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['agency_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartment::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        $data['echelon_type'] = match ($data['type']) {
-            ClientCluster::Central->value => RegDepartmentEchelon1::class,
-            ClientCluster::LocalProvince->value => RegProvince::class,
-            ClientCluster::LocalRegency->value => RegRegency::class,
-        };
-
-        if ($data['type'] === ClientCluster::Central->value) {
-            $data['echelon_x_text'] = null;
-        } else {
-            $data['echelon_id'] = null;
-        }
+        $data = ClientCluster::applyAgencyAndEchelonMutation($data);
 
         return parent::mutateFormDataBeforeCreate($data);
     }

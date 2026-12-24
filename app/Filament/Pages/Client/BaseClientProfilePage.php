@@ -22,6 +22,7 @@ use Filament\Pages\Concerns\InteractsWithFormActions;
 use Filament\Pages\Page;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 abstract class BaseClientProfilePage extends Page implements HasForms, HasInfolists
 {
@@ -34,7 +35,7 @@ abstract class BaseClientProfilePage extends Page implements HasForms, HasInfoli
 
     protected static string $view = 'filament.pages.client-profile-page';
 
-    public static ?Client $record;
+    public ?Client $record = null;
     public ?array $data = [];
     public string $previousUrl;
 
@@ -46,29 +47,35 @@ abstract class BaseClientProfilePage extends Page implements HasForms, HasInfoli
 
     abstract function initializePage(): void;
 
-    public static function getRecord(): ?Client
+    public function getRecord(): ?Client
     {
-        $record = Client::with(['education', 'identity', 'detail'])->where('user_id', auth('web')->user()->id)->first();
-        self::$record = $record;
+        $user = auth('web')->user();
+        if ($user === null) {
+            return $this->record = null;
+        }
 
-        return static::$record;
+        $this->record = Client::with(['education', 'identity', 'detail'])
+            ->where('user_id', $user->id)
+            ->first();
+
+        return $this->record;
     }
 
     protected function resolveRecord(): array
     {
-        if (is_null(static::$record)) {
+        if (is_null($this->record)) {
             return [];
         }
 
         return [
-            ...static::$record->attributesToArray(),
-            'identity' => static::$record->identity->attributesToArray() ?? [],
+            ...$this->record->attributesToArray(),
+            'identity' => $this->record->identity?->attributesToArray() ?? [],
         ];
     }
 
     public function authorizeAccess(): void
     {
-        abort_unless(auth('web')->user()->can(['create_client', 'update_client']), 403);
+        abort_unless(auth('web')->user()->canAny(['create_client', 'update_client']), 403);
     }
 
     protected function fillForm(): void
@@ -112,7 +119,7 @@ abstract class BaseClientProfilePage extends Page implements HasForms, HasInfoli
 
             $data = $this->form->getState();
             $data = $this->mutateFormDataBeforeSave($data);
-            static::$record = $this->handleSave($data);
+            $this->record = $this->handleSave($data);
 
             $this->commitDatabaseTransaction();
 
@@ -153,13 +160,13 @@ abstract class BaseClientProfilePage extends Page implements HasForms, HasInfoli
 
     protected function update(array $data): Client
     {
-        static::$record->update($data);
+        $this->record->update($data);
 
-        $this->form->model(static::$record)->saveRelationships();
+        $this->form->model($this->record)->saveRelationships();
 
-        event(new ClientProfileUpdated(static::$record));
+        event(new ClientProfileUpdated($this->record));
 
-        return static::$record;
+        return $this->record;
     }
 
     public function getClientProfileSavedNotification(): ?Notification

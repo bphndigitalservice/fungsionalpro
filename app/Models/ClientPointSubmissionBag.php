@@ -17,16 +17,16 @@ class ClientPointSubmissionBag extends Model
 
     public function submissions(): HasMany
     {
-        return $this->hasMany(ClientPointSubmission::class);
+        return $this->hasMany(ClientPointSubmission::class, 'submission_bag_id', 'id');
     }
 
     public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'created_by', 'id');
     }
 
     public function updatedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'updated_by', 'id');
     }
 }

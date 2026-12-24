@@ -78,9 +78,18 @@ class MasterJf extends Model
     }
 
     /** @return array<string, string> */
-    public static function distinctOptions(string $column): array
+    public static function distinctOptions(string $column, ?\Illuminate\Database\Eloquent\Builder $baseQuery = null): array
     {
-        return static::query()
+        if (! in_array($column, ['instansi', 'unit_kerja', 'provinsi'], true)) {
+            throw new \InvalidArgumentException("Unsupported column [{$column}] for distinct options.");
+        }
+
+        $query = $baseQuery !== null
+            ? (clone $baseQuery)->toBase()->reorder()
+            : static::query()->toBase();
+
+        return $query
+            ->select($column)
             ->whereNotNull($column)
             ->where($column, '!=', '')
             ->distinct()

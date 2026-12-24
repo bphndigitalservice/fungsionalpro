@@ -18,10 +18,10 @@ class MasterJfListPaginationTest extends TestCase
 
     protected function actingAsAdmin(): User
     {
-        Role::findOrCreate(SystemRole::Admin->value, 'web');
+        Role::findOrCreate(SystemRole::SuperAdmin->value, 'web');
 
         $user = User::factory()->create();
-        $user->assignRole(SystemRole::Admin->value);
+        $user->assignRole(SystemRole::SuperAdmin->value);
         $this->actingAs($user);
 
         return $user;
@@ -42,7 +42,7 @@ class MasterJfListPaginationTest extends TestCase
             ->assertSet('widgetsCollapsed', false);
 
         $this->assertCount(
-            4,
+            5,
             Livewire::test(ListMasterJfs::class)->instance()->getVisibleHeaderWidgets()
         );
     }
@@ -80,7 +80,6 @@ class MasterJfListPaginationTest extends TestCase
 
         Livewire::test(MasterJfNumbersOverview::class, $widgetData)
             ->assertSuccessful()
-            ->assertSee('Total Master JF')
-            ->assertSee('25');
+            ->assertSeeInOrder(['Total Master JF', '25']);
     }
 }

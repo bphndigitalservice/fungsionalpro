@@ -2,12 +2,14 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\ClientPosition;
+use App\Models\User;
+use App\Policies\Concerns\ChecksClientRecordAccess;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ClientPositionPolicy
 {
+    use ChecksClientRecordAccess;
     use HandlesAuthorization;
 
     /**
@@ -23,7 +25,8 @@ class ClientPositionPolicy
      */
     public function view(User $user, ClientPosition $clientPosition): bool
     {
-        return $user->can('view_client::position');
+        return $user->can('view_client::position')
+            && $this->canAccessClientRecord($user, $clientPosition);
     }
 
     /**
@@ -39,7 +42,8 @@ class ClientPositionPolicy
      */
     public function update(User $user, ClientPosition $clientPosition): bool
     {
-        return $user->can('update_client::position');
+        return $user->can('update_client::position')
+            && $this->canAccessClientRecord($user, $clientPosition);
     }
 
     /**
@@ -47,7 +51,8 @@ class ClientPositionPolicy
      */
     public function delete(User $user, ClientPosition $clientPosition): bool
     {
-        return $user->can('delete_client::position');
+        return $user->can('delete_client::position')
+            && $this->canAccessClientRecord($user, $clientPosition);
     }
 
     /**
@@ -63,7 +68,8 @@ class ClientPositionPolicy
      */
     public function forceDelete(User $user, ClientPosition $clientPosition): bool
     {
-        return $user->can('force_delete_client::position');
+        return $user->can('force_delete_client::position')
+            && $this->canAccessClientRecord($user, $clientPosition);
     }
 
     /**
@@ -79,7 +85,8 @@ class ClientPositionPolicy
      */
     public function restore(User $user, ClientPosition $clientPosition): bool
     {
-        return $user->can('restore_client::position');
+        return $user->can('restore_client::position')
+            && $this->canAccessClientRecord($user, $clientPosition);
     }
 
     /**

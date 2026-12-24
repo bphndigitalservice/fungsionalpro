@@ -19,8 +19,10 @@ class PointOverview extends BaseWidget
     {
         $point = $this->getPoint();
 
+        $formatted = rtrim(rtrim(number_format($point, 2, ',', '.'), '0'), ',');
+
         return [
-            Stat::make('Angka Kredit', number_format($point))
+            Stat::make('Angka Kredit', $formatted === '' ? '0' : $formatted)
                 ->description('Total Angka Kredit')
                 ->icon('heroicon-o-check-badge')
                 ->color($point > 0 ? 'success' : 'gray'),
@@ -45,7 +47,7 @@ class PointOverview extends BaseWidget
     {
         $user = auth()->user();
 
-        if ($user->isActiveClient()) {
+        if ($user?->isActiveClient()) {
             return $user->client;
         }
 

@@ -12,8 +12,15 @@ use Illuminate\Support\Facades\DB;
 
 final class MasterJfAgencyResolver
 {
+    private const MAX_CACHE_ENTRIES = 2000;
+
     /** @var array<string, array<string, mixed>|null> */
     private static array $cache = [];
+
+    public static function clearCache(): void
+    {
+        self::$cache = [];
+    }
 
     /**
      * @return array{
@@ -44,12 +51,7 @@ final class MasterJfAgencyResolver
             return self::$cache[$cacheKey] = null;
         }
 
-        $type = match ($modelClass) {
-            RegDepartment::class => ClientCluster::Central,
-            RegProvince::class => ClientCluster::LocalProvince,
-            RegRegency::class => ClientCluster::LocalRegency,
-            default => null,
-        };
+        $type = ClientCluster::fromAgencyModel($modelClass);
 
         if ($type === null) {
             return self::$cache[$cacheKey] = null;
@@ -67,6 +69,10 @@ final class MasterJfAgencyResolver
 
         if ($agency instanceof RegRegency) {
             $payload['province_id'] = (int) $agency->province_id;
+        }
+
+        if (count(self::$cache) >= self::MAX_CACHE_ENTRIES) {
+            self::$cache = array_slice(self::$cache, -intdiv(self::MAX_CACHE_ENTRIES, 2), null, true);
         }
 
         return self::$cache[$cacheKey] = $payload;

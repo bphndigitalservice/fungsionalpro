@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Concerns\Filament\GatesVerifiedClientOwnRecords;
+use App\Enums\Acceptance;
 use App\Filament\Exports\ClientActivityExporter;
 use App\Filament\Resources\ClientActivityResource\Pages;
 use App\Filament\Resources\ClientActivityResource\RelationManagers;
@@ -68,6 +69,11 @@ class ClientActivityResource extends Resource
         );
     }
 
+    public static function resolveRoleId(?Model $record = null): ?int
+    {
+        return $record?->client?->c_role_id ?? Client::current()?->c_role_id;
+    }
+
     public static function getFormSchema(): array
     {
         return [
@@ -79,15 +85,15 @@ class ClientActivityResource extends Resource
                                 ->label('Jenis Kegiatan')
                                 ->options(static::getJenisKegiatanOptions())
                                 ->live()
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
-                                ->required(fn () => Client::current()?->c_role_id == 2),
+                                ->visible(fn (?Model $record) => static::resolveRoleId($record) == 2)
+                                ->required(fn (?Model $record) => static::resolveRoleId($record) == 2),
 
                             Select::make('reg_province_id')
                                 ->label('Provinsi Pelaksanaan Kegiatan')
                                 ->options(fn () => once(fn () => RegProvince::query()->pluck('name', 'id')->all()))
                                 ->searchable()
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
-                                ->required(fn () => Client::current()?->c_role_id == 2),
+                                ->visible(fn (?Model $record) => static::resolveRoleId($record) == 2)
+                                ->required(fn (?Model $record) => static::resolveRoleId($record) == 2),
                         ]),
 
                     TextInput::make('title')
@@ -100,8 +106,8 @@ class ClientActivityResource extends Resource
                         ->schema([
                             DatePicker::make('start_period')
                                 ->minDate('2020-01-01')
-                                ->label(fn () =>
-                                    Client::current()?->c_role_id == 1
+                                ->label(fn (?Model $record) =>
+                                    static::resolveRoleId($record) == 1
                                         ? 'Tanggal Mulai'
                                         : 'Tanggal'
                                 )
@@ -110,11 +116,11 @@ class ClientActivityResource extends Resource
                             DatePicker::make('end_period')
                                 ->minDate('2020-01-01')
                                 ->label('Selesai')
-                                ->visible(fn () => Client::current()?->c_role_id == 1)
-                                ->required(fn () => Client::current()?->c_role_id == 1),
+                                ->visible(fn (?Model $record) => static::resolveRoleId($record) == 1)
+                                ->required(fn (?Model $record) => static::resolveRoleId($record) == 1),
 
                             Forms\Components\Grid::make(2)
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
+                                ->visible(fn (?Model $record) => static::resolveRoleId($record) == 2)
                                 ->schema([
                                     TimePicker::make('start_time')
                                         ->label('Jam Mulai')
@@ -148,7 +154,7 @@ class ClientActivityResource extends Resource
                                 ->label(fn (Get $get) => in_array((int)$get('jenis_kegiatan'), [3, 4]) ? 'Jenis Kasus' : 'Materi')
                                 ->required(),
                         ])
-                        ->visible(fn () => Client::current()?->c_role_id == 2),
+                        ->visible(fn (?Model $record) => static::resolveRoleId($record) == 2),
 
                     Textarea::make('description')
                         ->label('Deskripsi Kegiatan')
@@ -165,11 +171,11 @@ class ClientActivityResource extends Resource
                     Forms\Components\FileUpload::make('activity_file')
                         ->disk('s3')
                         ->label('Lampiran Laporan Kegiatan')
-                        ->helperText(function () {
+                        ->helperText(function (?Model $record) {
                             $size = config('fungsional-pro.max_upload_file_size');
                             $baseText = "Format file: PDF | Maksimal ukuran: {$size} KB.";
 
-                            if (Client::current()?->c_role_id == 2) {
+                            if (static::resolveRoleId($record) == 2) {
                                 return $baseText . " Lampiran terdiri dari Laporan Kegiatan, Dokumentasi Kegiatan, Surat Perintah, dan Evaluasi (jika ada).";
                             }
 
@@ -266,13 +272,11 @@ class ClientActivityResource extends Resource
                             return '-';
                         }
 
-                        if (is_null($record->is_verified)) {
-                            return 'Sedang Diverifikasi';
-                        }
-
-                        return $record->is_verified
-                            ? 'Terverifikasi'
-                            : 'Ditolak';
+                        return match ($record->is_verified) {
+                            Acceptance::Accept => 'Terverifikasi',
+                            Acceptance::Reject => 'Ditolak',
+                            default => 'Sedang Diverifikasi',
+                        };
                     })
                     ->badge()
                     ->color(function ($record) {
@@ -280,23 +284,18 @@ class ClientActivityResource extends Resource
                             return 'gray';
                         }
 
-                        if (is_null($record->is_verified)) {
-                            return 'gray';
-                        }
-
-                        return $record->is_verified
-                            ? 'success'
-                            : 'danger';
+                        return match ($record->is_verified) {
+                            Acceptance::Accept => 'success',
+                            Acceptance::Reject => 'danger',
+                            default => 'gray',
+                        };
                     })
                     ->tooltip(function ($record) {
-                        if ($record?->is_verified === false) {
-                            return "Alasan Penolakan: {$record->verification_note}";
-                        } if ($record?->is_verified === true) {
-                            return "Kegiatan telah diverifikasi";
-                        } if (is_null($record?->is_verified)) {
-                            return "Menunggu verifikasi";
-                        }
-                        return null;
+                        return match ($record?->is_verified) {
+                            Acceptance::Reject => "Alasan Penolakan: {$record->verification_note}",
+                            Acceptance::Accept => 'Kegiatan telah diverifikasi',
+                            null => 'Menunggu verifikasi',
+                        };
                     }),
             ])
             ->filters([
