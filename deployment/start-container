@@ -57,7 +57,10 @@ initialStuff() {
     wait_for "${REDIS_HOST:-redis}:${REDIS_PORT:-6379}" || true
     wait_for "${DB_HOST:-postgres}:${DB_PORT:-5432}" || true
 
-    php artisan storage:link || true
+    # Production rootfs is read-only; public/storage is baked into the image.
+    if [ ! -e "${ROOT:-/var/www/html}/public/storage" ] && [ -w "${ROOT:-/var/www/html}/public" ]; then
+        php artisan storage:link || true
+    fi
 
     # Cache once per boot. Do not optimize:clear — that forces cold caches and
     # recompiles on every restart under read-only + tmpfs layouts.

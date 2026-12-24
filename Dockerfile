@@ -264,6 +264,13 @@ RUN cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini \
 
 COPY --from=builder --chown=${USER}:${USER} ${ROOT} ${ROOT}
 
+# public/storage is dockerignored and the runtime rootfs is read-only, so bake
+# the storage:link target into the image instead of creating it at boot.
+RUN mkdir -p ${ROOT}/storage/app/public \
+    && ln -sfn ../storage/app/public ${ROOT}/public/storage \
+    && chown -h ${USER}:${USER} ${ROOT}/public/storage \
+    && chown -R ${USER}:${USER} ${ROOT}/storage/app/public
+
 COPY --link --chown=${WWWUSER}:${WWWGROUP} deployment/supervisord.conf /etc/supervisor/
 COPY --link --chown=${WWWUSER}:${WWWGROUP} deployment/octane/Swoole/supervisord.swoole.conf /etc/supervisor/conf.d/
 COPY --link --chown=${WWWUSER}:${WWWGROUP} deployment/octane/FrankenPHP/supervisord.frankenphp.conf /etc/supervisor/conf.d/
