@@ -1,3 +1,10 @@
+## [0.23.2](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.23.1...v0.23.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* cache banner arrays and bake storage link into image ([8b56272](https://github.com/bphndigitalservice/fungsionalpro/commit/8b5627222434530927b98c57547a6f06de6c2c73))
+
 ## [0.23.1](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.23.0...v0.23.1) (2026-12-24)
 
 
