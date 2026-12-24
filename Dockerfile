@@ -247,6 +247,9 @@ RUN apk update; \
     && rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
 
 COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+# Swoole on PHP 8.4 is linked against Firebird's client library. Alpine has no
+# firebird apk package, so copy the libs that install-php-extensions built.
+COPY --from=builder /usr/lib/libfbclient.so* /usr/lib/
 COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 COPY --from=supercronic /go/bin/supercronic /usr/bin/supercronic
 COPY --from=builder /etc/supercronic/laravel /etc/supercronic/laravel
