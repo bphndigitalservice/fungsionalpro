@@ -26,7 +26,9 @@ Updated after Laravel 13 upgrade and Phases 1–3 hardening/bug-fix passes.
 
 ## Remaining Follow-Ups
 
-- [ ] **Review `composer audit` advisories** — Composer reported 106 advisories affecting 30 packages during the Laravel 13 upgrade; prioritize direct/exposed dependencies and plan minor/major bumps (e.g., Filament 3 → 4 when ready).
+- [x] **Updated Composer & npm dependencies for security advisories**: bumped `config.platform.php` from `8.4.0` → `8.4.1` (unlocking Symfony `8.1.x`/`8.2.x`), updated Filament `3.3.54 → 3.3.62`, Livewire `3.8.8 → 3.8.15`, Octane `2.17.2 → 2.28.0`, `aws/aws-sdk-php`, `maatwebsite/excel`, `phpoffice/phpspreadsheet`, `predis/predis`, `axios` (`1.15.2 → 1.23.0`), `vite` (`8.0.10 → 8.4.6`), Tailwind/PostCSS. Reduced `composer audit` from **107 advisories (31 packages) → 1 advisory** and `bun audit` from **159 advisories (4 critical) → 28 dev-only transitive advisories (0 critical)**.
+- [ ] **Track upstream patch for `openspout/openspout`** (`GHSA-84qc-g7hh-cwgg`, high, reported 2026-12-23, affects `<=5.16.0`): reader DoS via unbounded attributes — not reachable via this app's write-only exporters (imports use PhpSpreadsheet).
+- [ ] **Track upstream dev-only JS transitive advisories** (`glob`, `minimatch`, `postcss-selector-parser`, `promzard`, `tar` inside `semantic-release`/`commitizen`/`autoprefixer` — 0 critical).
 - [ ] **Add `Content-Security-Policy` header** in `app/Http/Middleware/SetSecurityHeaders.php` (test carefully with Filament/Livewire/Alpine inline scripts).
 - [ ] **Restrict `config/cors.php` `allowed_origins`** to explicit application domains in production instead of `['*']`.
 - [ ] **Add upload MIME/size rules** in `config/livewire.php` (`temporary_file_upload.rules`) and remove `'svg'` from `preview_mimes`.
