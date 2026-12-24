@@ -72,7 +72,9 @@ class Dashboard extends BaseDashboard
 
     public function clientWidgets(): array
     {
-        if (auth()->user()->hasSystemRole(SystemRole::Client)) {
+        $user = auth()->user();
+
+        if ($user?->hasSystemRole(SystemRole::Client)) {
             return [
                 PointOverview::class,
             ];
@@ -86,7 +88,20 @@ class Dashboard extends BaseDashboard
         $user = auth()->user();
         $widgets = [];
 
-        if ((method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) || $user->hasAnySystemRole(SystemRole::Admin, SystemRole::AdminRegional, SystemRole::AdminPusat, SystemRole::Verifier, SystemRole::AdminInstansi)) {
+        if (
+            $user !== null
+            && (
+                (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
+                || $user->hasAnySystemRole(
+                    SystemRole::Admin,
+                    SystemRole::AdminRegional,
+                    SystemRole::AdminPusat,
+                    SystemRole::AdminSdmBphn,
+                    SystemRole::Verifier,
+                    SystemRole::AdminInstansi,
+                )
+            )
+        ) {
             $widgets[] = ClientsByRoleChart::class;
         }
 

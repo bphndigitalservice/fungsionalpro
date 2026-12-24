@@ -118,17 +118,22 @@ class MasterJfAggregateService
         ];
     }
 
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+    }
+
     public function buildFilteredQuery(array $filters): Builder
     {
         $query = MasterJf::query();
 
         if ($search = trim((string) ($filters['search'] ?? ''))) {
             $query->where(function (Builder $q) use ($search) {
-                $like = '%'.$search.'%';
-                $q->where('nama', 'like', $like)
-                    ->orWhere('nip', 'like', $like)
-                    ->orWhere('instansi', 'like', $like)
-                    ->orWhere('unit_kerja', 'like', $like);
+                $like = '%'.$this->escapeLike(mb_strtolower($search)).'%';
+                $q->whereRaw('LOWER(nama) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(nip) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(instansi) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(unit_kerja) LIKE ?', [$like]);
             });
         }
 
@@ -139,14 +144,20 @@ class MasterJfAggregateService
         if (isset($filters['c_role_level_id'])) {
             $level = CRoleLevel::query()->find($filters['c_role_level_id']);
             if ($level?->level) {
-                $query->whereRaw('LOWER(jabatan) LIKE ?', ['%'.strtolower($level->level)]);
+                if ($level->c_role_id !== null) {
+                    $query->where(function (Builder $q) use ($level): void {
+                        $q->where('c_role_id', $level->c_role_id)
+                            ->orWhereNull('c_role_id');
+                    });
+                }
+                $query->whereRaw('LOWER(TRIM(jabatan)) LIKE ?', ['%'.$this->escapeLike(mb_strtolower(trim($level->level)))]);
             } else {
                 $query->whereRaw('0 = 1');
             }
         }
 
         if ($jenjang = trim((string) ($filters['jenjang'] ?? ''))) {
-            $query->whereRaw('LOWER(jabatan) LIKE ?', ['%'.strtolower($jenjang)]);
+            $query->whereRaw('LOWER(TRIM(jabatan)) LIKE ?', ['%'.$this->escapeLike(mb_strtolower($jenjang))]);
         }
 
         if (isset($filters['reg_grade_id'])) {
@@ -164,10 +175,11 @@ class MasterJfAggregateService
 
                 if ($provinsi !== '') {
                     $method = $provinceId !== null ? 'orWhere' : 'where';
+                    $like = '%'.$this->escapeLike(mb_strtolower($provinsi)).'%';
 
-                    $q->{$method}(function (Builder $q2) use ($provinsi) {
+                    $q->{$method}(function (Builder $q2) use ($like) {
                         $q2->whereNull('province_id')
-                            ->where('provinsi', 'like', '%'.$provinsi.'%');
+                            ->whereRaw('LOWER(provinsi) LIKE ?', [$like]);
                     });
                 }
             });
@@ -329,7 +341,7 @@ class MasterJfAggregateService
     /** @param array<string, int> $counts */
     protected function incrementJenjangCount(array &$counts, ?string $jabatan): void
     {
-        $haystack = strtolower((string) $jabatan);
+        $haystack = strtolower(trim((string) $jabatan));
 
         foreach (MasterJfDisplay::JENJANG_LABELS as $label) {
             if ($haystack !== '' && str_ends_with($haystack, strtolower($label))) {

@@ -41,6 +41,8 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    'trusted_proxy' => env('TRUSTED_PROXY'),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL

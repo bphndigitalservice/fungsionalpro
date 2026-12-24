@@ -407,8 +407,11 @@ class DashboardWorkQueueTest extends TestCase
             'agency_type' => $overrides['agency_type'] ?? RegDepartment::class,
             'agency_id' => $overrides['agency_id'] ?? 1,
             'is_profile_draft' => $overrides['is_profile_draft'] ?? false,
-            'is_verified' => $overrides['is_verified'] ?? Verified::Unverified,
         ]);
+
+        $client->forceFill([
+            'is_verified' => $overrides['is_verified'] ?? Verified::Unverified,
+        ])->save();
 
         return [$user->fresh(), $client->fresh(), $role];
     }
@@ -433,11 +436,14 @@ class DashboardWorkQueueTest extends TestCase
 
     private function addActivity(Client $client, ?Acceptance $status): void
     {
-        ClientActivity::create([
+        $activity = ClientActivity::create([
             'client_id' => $client->id,
             'title' => 'Kegiatan',
-            'is_verified' => $status,
         ]);
+
+        $activity->forceFill([
+            'is_verified' => $status,
+        ])->save();
     }
 
     private function addEducation(Client $client): void

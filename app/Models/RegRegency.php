@@ -7,13 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class RegRegency extends Model
 {
     use HasFactory;
 
-    protected $guarded = ['id'];
+    protected $fillable = ['id', 'province_id', 'name'];
 
     public $timestamps = false;
 
@@ -22,9 +21,9 @@ class RegRegency extends Model
         return $this->belongsTo(RegProvince::class, 'province_id', 'id');
     }
 
-    public function agency(): MorphOne
+    public function agency(): MorphMany
     {
-        return $this->morphOne(Client::class, 'agency');
+        return $this->morphMany(Client::class, 'agency');
     }
 
     public function masterJfs(): MorphMany
@@ -37,8 +36,8 @@ class RegRegency extends Model
         return $this->hasMany(RegRegencyEchelon1::class);
     }
 
-    public function access(): MorphOne
+    public function access(): MorphMany
     {
-        return $this->morphOne(VerifierAccess::class, 'access');
+        return $this->morphMany(VerifierAccess::class, 'entity');
     }
 }

@@ -9,31 +9,31 @@ use Illuminate\Support\Facades\DB;
 
 final class MasterJfEnumMapper
 {
-    /** @return array<string, string> label/value → enum value */
+    /** @return array<string, string> lowercase label/value → enum value */
     private static function statusMap(): array
     {
         $map = [];
         foreach (ClientStatus::cases() as $case) {
-            $map[$case->value] = $case->value;
-            $map[$case->getLabel()] = $case->value;
+            $map[mb_strtolower($case->value)] = $case->value;
+            $map[mb_strtolower($case->getLabel())] = $case->value;
         }
 
         return $map;
     }
 
-    /** @return array<string, string> synonym/value → enum value */
+    /** @return array<string, string> lowercase synonym/value → enum value */
     private static function typeMap(): array
     {
         return [
-            ClientCluster::Central->value => ClientCluster::Central->value,
-            ClientCluster::Central->getLabel() => ClientCluster::Central->value,
-            'Pusat' => ClientCluster::Central->value,
-            ClientCluster::LocalProvince->value => ClientCluster::LocalProvince->value,
-            ClientCluster::LocalProvince->getLabel() => ClientCluster::LocalProvince->value,
-            'Provinsi' => ClientCluster::LocalProvince->value,
-            ClientCluster::LocalRegency->value => ClientCluster::LocalRegency->value,
-            ClientCluster::LocalRegency->getLabel() => ClientCluster::LocalRegency->value,
-            'Kab/Kota' => ClientCluster::LocalRegency->value,
+            mb_strtolower(ClientCluster::Central->value) => ClientCluster::Central->value,
+            mb_strtolower(ClientCluster::Central->getLabel()) => ClientCluster::Central->value,
+            'pusat' => ClientCluster::Central->value,
+            mb_strtolower(ClientCluster::LocalProvince->value) => ClientCluster::LocalProvince->value,
+            mb_strtolower(ClientCluster::LocalProvince->getLabel()) => ClientCluster::LocalProvince->value,
+            'provinsi' => ClientCluster::LocalProvince->value,
+            mb_strtolower(ClientCluster::LocalRegency->value) => ClientCluster::LocalRegency->value,
+            mb_strtolower(ClientCluster::LocalRegency->getLabel()) => ClientCluster::LocalRegency->value,
+            'kab/kota' => ClientCluster::LocalRegency->value,
         ];
     }
 
@@ -43,7 +43,7 @@ final class MasterJfEnumMapper
             return null;
         }
 
-        return self::statusMap()[trim($raw)] ?? null;
+        return self::statusMap()[mb_strtolower(trim($raw))] ?? null;
     }
 
     public static function type(?string $raw): ?string
@@ -52,7 +52,7 @@ final class MasterJfEnumMapper
             return null;
         }
 
-        return self::typeMap()[trim($raw)] ?? null;
+        return self::typeMap()[mb_strtolower(trim($raw))] ?? null;
     }
 
     public static function statusKepegawaian(?string $raw): ?string
@@ -61,7 +61,7 @@ final class MasterJfEnumMapper
             return null;
         }
 
-        $trimmed = trim($raw);
+        $trimmed = strtoupper(trim($raw));
 
         return JenisKepegawaian::tryFrom($trimmed)?->value;
     }

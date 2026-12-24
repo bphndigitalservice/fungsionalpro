@@ -33,6 +33,14 @@ enum MasterJfImportTemplate: string
         return $file.' Format file: .xlsx atau .xls. Maksimal ukuran file 5 MB.';
     }
 
+    public function roleId(): int
+    {
+        return match ($this) {
+            self::AnalisHukum => 1,
+            self::PenyuluhHukum => 2,
+        };
+    }
+
     /** @return list<string> */
     public function requiredHeadings(): array
     {

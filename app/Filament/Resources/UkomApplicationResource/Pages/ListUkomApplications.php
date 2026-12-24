@@ -81,17 +81,29 @@ class ListUkomApplications extends ListRecords
                 ->button()
                 ->icon('heroicon-m-arrow-down-tray')
                 ->modifyQueryUsing(function (Builder $query): Builder {
+                    $access = app(UkomApplicationAccess::class);
+                    $user = Auth::user();
+
                     $query = UkomApplicationResource::applyVerificationFilters(
                         UkomApplicationResource::getEloquentQuery(),
                         $this->tableFilters ?? [],
                     );
 
+                    if ($user !== null) {
+                        if ($this->activeTab === 'new') {
+                            $query = $access->applyNewTabFilter($query, $user);
+                        } elseif ($this->activeTab === 'processed') {
+                            $query = $access->applyProcessedTabFilter($query, $user);
+                        }
+                    }
+
                     if (filled($this->tableSearch)) {
-                        $search = '%'.$this->tableSearch.'%';
+                        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower(trim((string) $this->tableSearch)));
+                        $search = '%'.$escaped.'%';
 
                         $query->where(function (Builder $q) use ($search): void {
-                            $q->where('nama', 'like', $search)
-                                ->orWhere('nip', 'like', $search);
+                            $q->whereRaw('LOWER(nama) LIKE ?', [$search])
+                                ->orWhereRaw('LOWER(nip) LIKE ?', [$search]);
                         });
                     }
 

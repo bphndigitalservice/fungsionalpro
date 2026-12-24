@@ -16,6 +16,13 @@ class ClientsByRoleChart extends ChartWidget
     {
         $principal = auth()->user();
 
+        if ($principal === null) {
+            return [
+                'datasets' => [['label' => 'Jabatan Fungsional', 'data' => []]],
+                'labels' => [],
+            ];
+        }
+
         $query = app(ClientAccessService::class)
             ->scopedQuery($principal)
             ->select('clients.c_role_id', DB::raw('COUNT(*) as total'));
@@ -44,7 +51,9 @@ class ClientsByRoleChart extends ChartWidget
         $data = [];
 
         foreach ($rows as $row) {
-            $labels[] = $roleNames[$row->c_role_id] ?? ('Role #' . $row->c_role_id);
+            $labels[] = $row->c_role_id === null
+                ? 'Tidak diketahui'
+                : ($roleNames[$row->c_role_id] ?? ('Role #'.$row->c_role_id));
             $data[] = (int) $row->total;
         }
 

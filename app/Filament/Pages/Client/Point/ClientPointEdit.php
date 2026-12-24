@@ -22,8 +22,10 @@ use Filament\Support\Exceptions\Halt;
 use Filament\Support\Facades\FilamentView;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Js;
+use Illuminate\Validation\ValidationException;
 
 use function Filament\Support\is_app_url;
 
@@ -61,9 +63,15 @@ class ClientPointEdit extends Page implements HasForms, HasInfolists
         $this->record = $this->resolveRecord($pointSubmission->id);
 
         $currentUser = auth()->user();
-        if ($currentUser->client && $currentUser->client->id !== $this->record->client_id) {
+        if (! $currentUser?->isSuperAdmin() && ($currentUser?->client === null || $currentUser->client->id !== $this->record->client_id)) {
             abort(403, 'You do not have permission to edit this submission.');
         }
+
+        abort_unless(
+            $this->record->status === PointSubmissionStatus::ShouldRevise,
+            403,
+            'Pengajuan ini tidak dapat diperbaiki.',
+        );
 
         $this->fillForm($this->record->attributesToArray());
         $this->previousUrl = url()->previous();
@@ -142,7 +150,10 @@ class ClientPointEdit extends Page implements HasForms, HasInfolists
 
     protected function mutateDataBeforeUpdate(array $data): array
     {
-        $data['client_id'] = Client::current()->id;
+        $client = Client::current();
+        abort_if($client === null, 403);
+
+        $data['client_id'] = $client->id;
         $data['status'] = PointSubmissionStatus::Submitted;
         $data['revised_at'] = now();
 
@@ -154,26 +165,42 @@ class ClientPointEdit extends Page implements HasForms, HasInfolists
         try {
             $this->beginDatabaseTransaction();
 
+            $locked = ClientPointSubmission::query()
+                ->whereKey($this->record->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_unless(
+                $locked->status === PointSubmissionStatus::ShouldRevise,
+                403,
+                'Pengajuan ini tidak dapat diperbaiki.',
+            );
+
             $data = $this->form->getState();
             $data = $this->mutateDataBeforeUpdate($data);
 
-            $this->handleRecordUpdate($this->record, $data);
+            $this->handleRecordUpdate($locked, $data);
+            $this->record = $locked->refresh();
 
             $this->commitDatabaseTransaction();
 
+        } catch (ValidationException $exception) {
+            $this->rollBackDatabaseTransaction();
+
+            throw $exception;
         } catch (Halt $exception) {
             $exception->shouldRollbackDatabaseTransaction() ?
                 $this->rollBackDatabaseTransaction() :
                 $this->commitDatabaseTransaction();
 
-            Log::error($exception->getMessage(), ['user_id' => auth()->id(), 'submission_id' => $pointSubmission->id ?? null]);
+            Log::error($exception->getMessage(), ['user_id' => auth()->id(), 'submission_id' => $this->record->id ?? null]);
 
             $this->getErrorNotification('error', 'Something went wrong')->send();
 
             return;
         } catch (\Throwable $exception) {
             $this->rollBackDatabaseTransaction();
-            Log::error($exception->getMessage(), ['user_id' => auth()->id(), 'submission_id' => $pointSubmission->id ?? null]);
+            Log::error($exception->getMessage(), ['user_id' => auth()->id(), 'submission_id' => $this->record->id ?? null]);
 
             $this->getErrorNotification('error', 'Something went wrong')->send();
 
@@ -233,8 +260,8 @@ class ClientPointEdit extends Page implements HasForms, HasInfolists
     public function getBreadcrumbs(): array
     {
         return [
-            '#' => 'Angka Kredit',
-            '#' => 'Pelaporan',
+            '#ak' => 'Angka Kredit',
+            '#pelaporan' => 'Pelaporan',
             self::getRoutePath() => 'Perbaikan',
         ];
     }

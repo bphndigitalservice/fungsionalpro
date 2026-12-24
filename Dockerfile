@@ -129,7 +129,7 @@ RUN addgroup -g ${WWWGROUP} ${USER} \
     && cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini \
     && mkdir -p /var/log/supervisor /var/run/supervisor ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chown -R ${USER}:${USER} ${ROOT} /var/log/supervisor /var/run/supervisor \
-    && chmod -R a+rw ${ROOT}/storage ${ROOT}/bootstrap/cache \
+    && chmod -R ug+rwX ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chmod 750 /var/log/supervisor /var/run/supervisor
 
 USER ${USER}
@@ -247,7 +247,6 @@ RUN apk update; \
     && rm -rf /var/cache/apk/* /tmp/* /var/tmp/*
 
 COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
-COPY --from=builder /usr/lib/libfbclient.so* /usr/lib/
 COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 COPY --from=supercronic /go/bin/supercronic /usr/bin/supercronic
 COPY --from=builder /etc/supercronic/laravel /etc/supercronic/laravel
@@ -257,7 +256,7 @@ RUN cp ${PHP_INI_DIR}/php.ini-production ${PHP_INI_DIR}/php.ini \
     && adduser -D -h ${ROOT} -G ${USER} -u ${WWWUSER} -s /bin/sh ${USER} \
     && mkdir -p /var/log/supervisor /var/run/supervisor ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chown -R ${USER}:${USER} ${ROOT} /var/log/supervisor /var/run/supervisor \
-    && chmod -R a+rw ${ROOT}/storage ${ROOT}/bootstrap/cache \
+    && chmod -R ug+rwX ${ROOT}/storage ${ROOT}/bootstrap/cache \
     && chmod 750 /var/log/supervisor /var/run/supervisor
 
 COPY --from=builder --chown=${USER}:${USER} ${ROOT} ${ROOT}

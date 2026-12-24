@@ -14,6 +14,8 @@ use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Infolists\Infolist;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
+use App\Models\Client;
+use App\Services\ClientAccessService;
 use Filament\Infolists\Components\Section;
 
 class ClientCompetenceInfolist extends Component implements HasForms, HasInfolists
@@ -21,10 +23,15 @@ class ClientCompetenceInfolist extends Component implements HasForms, HasInfolis
     use InteractsWithInfolists;
     use InteractsWithForms;
 
-    protected ?Model $record;
+    public ?Client $record = null;
 
-    public function mount(?Model $record = null): void
+    public function mount(?Client $record = null): void
     {
+        if ($record !== null) {
+            $user = auth()->user();
+            abort_unless($user !== null && app(ClientAccessService::class)->canAccess($user, $record), 403);
+        }
+
         $this->record = $record;
     }
 

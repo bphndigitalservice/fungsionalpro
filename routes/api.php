@@ -10,7 +10,7 @@ use App\Http\Controllers\Api\V1\RegRegencyController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')
-    ->middleware(['verify.api.key', 'throttle:60,1'])
+    ->middleware(['throttle:60,1', 'verify.api.key'])
     ->group(function () {
         Route::get('ping', fn () => response()->json(['ok' => true]));
         Route::get('master-jf', [MasterJfController::class, 'index']);

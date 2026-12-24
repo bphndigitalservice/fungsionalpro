@@ -40,6 +40,7 @@ class ClientActivity extends Model
     {
         $this->forceFill([
             'is_verified' => \App\Enums\Acceptance::Accept,
+            'verified_by' => auth()->id(),
             'verified_at' => now(),
         ])->save();
     }

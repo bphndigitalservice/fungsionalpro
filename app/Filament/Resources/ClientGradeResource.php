@@ -58,7 +58,6 @@ class ClientGradeResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('grade.grade_code')
                     ->label('Pangkat/Golongan')
-                    ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('effective_date')
                     ->label('TMT')
@@ -74,7 +73,8 @@ class ClientGradeResource extends Resource
             ])
             ->actions([
                 MediaAction::make()
-                    ->media(fn (Model $record) => Storage::temporaryUrl($record->decree_file, now()->addMinutes(10)))
+                    ->media(fn (Model $record) => Storage::disk('s3')->temporaryUrl($record->decree_file, now()->addMinutes(10)))
+                    ->visible(fn (Model $record) => filled($record->decree_file))
                     ->label('SK Pangkat/Golongan'),
                 Tables\Actions\EditAction::make(),
             ])

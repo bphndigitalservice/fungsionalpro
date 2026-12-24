@@ -30,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('master_jfs');
+        Schema::dropIfExists('master_jf');
     }
 };

@@ -20,10 +20,10 @@ class MasterJfListFiltersTest extends TestCase
 
     protected function actingAsAdmin(): User
     {
-        Role::findOrCreate(SystemRole::Admin->value, 'web');
+        Role::findOrCreate(SystemRole::SuperAdmin->value, 'web');
 
         $user = User::factory()->create();
-        $user->assignRole(SystemRole::Admin->value);
+        $user->assignRole(SystemRole::SuperAdmin->value);
 
         $this->actingAs($user);
 
@@ -124,6 +124,29 @@ class MasterJfListFiltersTest extends TestCase
 
         Livewire::test(ListMasterJfs::class)
             ->filterTable('reg_grade_id', $iiia->id)
+            ->assertCanSeeTableRecords([$a])
+            ->assertCanNotSeeTableRecords([$b]);
+    }
+
+    public function test_scoped_admin_only_sees_assigned_c_role_records(): void
+    {
+        Role::findOrCreate(SystemRole::Admin->value, 'web');
+        $analis = CRole::create(['role_name' => 'Analis Hukum', 'active' => true]);
+        $penyuluh = CRole::create(['role_name' => 'Penyuluh Hukum', 'active' => true]);
+
+        $admin = User::factory()->create();
+        $admin->assignRole(SystemRole::Admin->value);
+        \App\Models\AdminAccess::create([
+            'user_id' => $admin->id,
+            'c_role_id' => $analis->id,
+        ]);
+
+        $a = MasterJf::factory()->create(['nama' => 'Allowed Analis', 'c_role_id' => $analis->id]);
+        $b = MasterJf::factory()->create(['nama' => 'Hidden Penyuluh', 'c_role_id' => $penyuluh->id]);
+
+        $this->actingAs($admin);
+
+        Livewire::test(ListMasterJfs::class)
             ->assertCanSeeTableRecords([$a])
             ->assertCanNotSeeTableRecords([$b]);
     }

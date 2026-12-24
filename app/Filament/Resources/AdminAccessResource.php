@@ -28,6 +28,11 @@ class AdminAccessResource extends Resource
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
     }
 
+    public static function canView(Model $record): bool
+    {
+        return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
+    }
+
     public static function canCreate(): bool
     {
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
@@ -39,6 +44,11 @@ class AdminAccessResource extends Resource
     }
 
     public static function canDelete(Model $record): bool
+    {
+        return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
+    }
+
+    public static function canDeleteAny(): bool
     {
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
     }
@@ -140,8 +150,7 @@ class AdminAccessResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('accessible.name')
-                    ->label(__('Ruang Regional'))
-                    ->searchable(),
+                    ->label(__('Ruang Regional')),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

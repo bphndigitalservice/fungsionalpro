@@ -33,6 +33,11 @@ class VerifierAccessResource extends Resource
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
     }
 
+    public static function canView(Model $record): bool
+    {
+        return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
+    }
+
     public static function canCreate(): bool
     {
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
@@ -44,6 +49,11 @@ class VerifierAccessResource extends Resource
     }
 
     public static function canDelete(Model $record): bool
+    {
+        return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
+    }
+
+    public static function canDeleteAny(): bool
     {
         return Auth::user()?->hasSystemRole(SystemRole::SuperAdmin) ?? false;
     }
@@ -128,7 +138,6 @@ class VerifierAccessResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('user.name')
-                    ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('role.role_name')
                     ->badge()
@@ -137,8 +146,7 @@ class VerifierAccessResource extends Resource
                     ->label(__('Ruang Regional'))
                     ->formatStateUsing(fn (?string $state, VerifierAccess $record): string => $record->isBphnGlobalScope()
                         ? self::BPHN_SCOPE_LABEL
-                        : ($state ?? ''))
-                    ->searchable(),
+                        : ($state ?? '')),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

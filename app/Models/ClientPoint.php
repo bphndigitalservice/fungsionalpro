@@ -18,6 +18,6 @@ class ClientPoint extends Model
 
     public static function getPoint(string $id): float
     {
-        return static::query()->where('client_id', $id)->first()->point ?? 0;
+        return (float) (static::query()->where('client_id', $id)->first()?->point ?? 0);
     }
 }

@@ -77,7 +77,6 @@ class Register extends BaseRegister
 
                                         $client = Client::where('nip', $nip)->with('user')->first();
                                         if ($client) {
-                                            $set('email', $client->user->email);
                                             $set('search_message', 'Anda sudah memiliki akun. Silahkan login');
                                             $set('search_message_type', 'danger');
                                             $set('client_found', true);
@@ -87,7 +86,6 @@ class Register extends BaseRegister
 
                                         $calon = CalonJf::where('nip', $nip)->with('user')->first();
                                         if ($calon) {
-                                            $set('email', $calon->user?->email);
                                             $set('search_message', 'Anda sudah memiliki akun. Silahkan login');
                                             $set('search_message_type', 'danger');
                                             $set('client_found', true);

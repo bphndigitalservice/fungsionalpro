@@ -2,12 +2,14 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\ClientDossier;
+use App\Models\User;
+use App\Policies\Concerns\ChecksClientRecordAccess;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ClientDossierPolicy
 {
+    use ChecksClientRecordAccess;
     use HandlesAuthorization;
 
     /**
@@ -23,7 +25,8 @@ class ClientDossierPolicy
      */
     public function view(User $user, ClientDossier $clientDossier): bool
     {
-        return $user->can('view_client::dossier');
+        return $user->can('view_client::dossier')
+            && $this->canAccessClientRecord($user, $clientDossier);
     }
 
     /**
@@ -39,7 +42,8 @@ class ClientDossierPolicy
      */
     public function update(User $user, ClientDossier $clientDossier): bool
     {
-        return $user->can('update_client::dossier');
+        return $user->can('update_client::dossier')
+            && $this->canAccessClientRecord($user, $clientDossier);
     }
 
     /**
@@ -47,7 +51,8 @@ class ClientDossierPolicy
      */
     public function delete(User $user, ClientDossier $clientDossier): bool
     {
-        return $user->can('delete_client::dossier');
+        return $user->can('delete_client::dossier')
+            && $this->canAccessClientRecord($user, $clientDossier);
     }
 
     /**
@@ -63,7 +68,8 @@ class ClientDossierPolicy
      */
     public function forceDelete(User $user, ClientDossier $clientDossier): bool
     {
-        return $user->can('force_delete_client::dossier');
+        return $user->can('force_delete_client::dossier')
+            && $this->canAccessClientRecord($user, $clientDossier);
     }
 
     /**
@@ -79,7 +85,8 @@ class ClientDossierPolicy
      */
     public function restore(User $user, ClientDossier $clientDossier): bool
     {
-        return $user->can('restore_client::dossier');
+        return $user->can('restore_client::dossier')
+            && $this->canAccessClientRecord($user, $clientDossier);
     }
 
     /**

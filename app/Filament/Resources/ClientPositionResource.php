@@ -131,7 +131,8 @@ class ClientPositionResource extends Resource
             ])
             ->actions([
                 MediaAction::make()
-                    ->media(fn (Model $record) => Storage::temporaryUrl($record->decree_file, now()->addMinutes(10)))
+                    ->media(fn (Model $record) => Storage::disk('s3')->temporaryUrl($record->decree_file, now()->addMinutes(10)))
+                    ->visible(fn (Model $record) => filled($record->decree_file))
                     ->label('SK Jabatan'),
                 Tables\Actions\EditAction::make(),
             ])

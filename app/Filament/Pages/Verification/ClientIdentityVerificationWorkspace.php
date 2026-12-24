@@ -165,7 +165,7 @@ class ClientIdentityVerificationWorkspace extends Page implements HasInfolists, 
             'new' => Tab::make(__('New'))
                 ->badge(fn () => app(VerifierWaitingQueue::class)->newIdentity(auth()->user())->count())
                 ->modifyQueryUsing(fn (Builder $query) => app(VerifierWaitingQueue::class)->constrainNewIdentity($query)),
-            'processed' => Tab::make(__('Processed'))->modifyQueryUsing(fn (Builder $query) => $query->where('is_verified', '!=', Verified::Unverified)->orWhereHas('note', fn (Builder $q) => $q->whereNotNull('verifier_notes'))),
+            'processed' => Tab::make(__('Processed'))->modifyQueryUsing(fn (Builder $query) => $query->where(fn (Builder $q) => $q->where('is_verified', '!=', Verified::Unverified)->orWhereHas('note', fn (Builder $note) => $note->whereNotNull('verifier_notes')))),
         ];
     }
 

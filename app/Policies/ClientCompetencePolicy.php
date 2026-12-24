@@ -2,12 +2,14 @@
 
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\ClientCompetence;
+use App\Models\User;
+use App\Policies\Concerns\ChecksClientRecordAccess;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ClientCompetencePolicy
 {
+    use ChecksClientRecordAccess;
     use HandlesAuthorization;
 
     /**
@@ -23,7 +25,8 @@ class ClientCompetencePolicy
      */
     public function view(User $user, ClientCompetence $clientCompetence): bool
     {
-        return $user->can('view_client::competence');
+        return $user->can('view_client::competence')
+            && $this->canAccessClientRecord($user, $clientCompetence);
     }
 
     /**
@@ -39,7 +42,8 @@ class ClientCompetencePolicy
      */
     public function update(User $user, ClientCompetence $clientCompetence): bool
     {
-        return $user->can('update_client::competence');
+        return $user->can('update_client::competence')
+            && $this->canAccessClientRecord($user, $clientCompetence);
     }
 
     /**
@@ -47,7 +51,8 @@ class ClientCompetencePolicy
      */
     public function delete(User $user, ClientCompetence $clientCompetence): bool
     {
-        return $user->can('delete_client::competence');
+        return $user->can('delete_client::competence')
+            && $this->canAccessClientRecord($user, $clientCompetence);
     }
 
     /**
@@ -63,7 +68,8 @@ class ClientCompetencePolicy
      */
     public function forceDelete(User $user, ClientCompetence $clientCompetence): bool
     {
-        return $user->can('force_delete_client::competence');
+        return $user->can('force_delete_client::competence')
+            && $this->canAccessClientRecord($user, $clientCompetence);
     }
 
     /**
@@ -79,7 +85,8 @@ class ClientCompetencePolicy
      */
     public function restore(User $user, ClientCompetence $clientCompetence): bool
     {
-        return $user->can('restore_client::competence');
+        return $user->can('restore_client::competence')
+            && $this->canAccessClientRecord($user, $clientCompetence);
     }
 
     /**

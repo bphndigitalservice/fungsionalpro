@@ -4,7 +4,10 @@ namespace App\Filament\Pages\Verification\Actions;
 
 use App\Enums\Acceptance;
 use App\Filament\Resources\ClientActivityResource;
+use App\Models\ClientActivity;
 use App\Notifications\ActivityStatusNotification;
+use App\Services\ClientAccessService;
+use Closure;
 use Filament\Actions\Concerns\CanCustomizeProcess;
 use Filament\Actions\StaticAction;
 use Filament\Forms\Components\Component;
@@ -17,7 +20,7 @@ use Filament\Forms\Get;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use Closure;
+use Illuminate\Support\Facades\DB;
 
 class ViewClientActivityAction extends Action
 {
@@ -97,37 +100,66 @@ class ViewClientActivityAction extends Action
         });
 
         $this->action(function (): void {
-            $this->process(function (array $data, Model $record) {
+            $processed = $this->process(function (array $data, Model $record): bool {
+                $user = auth()->user();
+                abort_unless(
+                    $user !== null
+                    && $record->client !== null
+                    && app(ClientAccessService::class)->canAccess($user, $record->client),
+                    403,
+                );
 
                 $status = $data['is_verified'] instanceof Acceptance
                     ? $data['is_verified']
                     : Acceptance::from($data['is_verified']);
 
-                if ($status === Acceptance::Accept) {
-                    $record->verified();
+                $transitioned = DB::transaction(function () use ($record, $status, $data): bool {
+                    $locked = ClientActivity::query()
+                        ->whereKey($record->getKey())
+                        ->lockForUpdate()
+                        ->firstOrFail();
 
-                    $user = $record->client->user;
-                    $user?->notify(
-                        new ActivityStatusNotification($record, 'accepted')
-                    );
-                } else {
-                    $record->forceFill([
-                        'is_verified' => Acceptance::Reject,
-                        'verification_note' => $data['verification_note'],
-                        'verified_by' => auth()->id(),
-                        'verified_at' => now(),
-                    ])->save();
+                    if ($locked->is_verified !== null) {
+                        return false;
+                    }
 
-                    $user = $record->client->user;
-                    $user?->notify(
-                        new ActivityStatusNotification(
-                            $record,
-                            'rejected',
-                            $data['verification_note']
-                        )
-                    );
+                    if ($status === Acceptance::Accept) {
+                        $locked->verified();
+                    } else {
+                        $locked->forceFill([
+                            'is_verified' => Acceptance::Reject,
+                            'verification_note' => $data['verification_note'],
+                            'verified_by' => auth()->id(),
+                            'verified_at' => now(),
+                        ])->save();
+                    }
+
+                    $record->setRawAttributes($locked->getAttributes(), true);
+
+                    return true;
+                });
+
+                if (! $transitioned) {
+                    return false;
                 }
+
+                $recipient = $record->client?->user;
+                if ($status === Acceptance::Accept) {
+                    $recipient?->notify(new ActivityStatusNotification($record, 'accepted'));
+                } else {
+                    $recipient?->notify(new ActivityStatusNotification(
+                        $record,
+                        'rejected',
+                        $data['verification_note']
+                    ));
+                }
+
+                return true;
             });
+
+            if (! $processed) {
+                $this->halt();
+            }
 
             $this->success();
         });

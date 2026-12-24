@@ -10,26 +10,24 @@ use App\Models\ClientPointSubmission;
 use App\Models\User;
 use App\Models\VerifierAccess;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\JoinClause;
 
 final class VerifierWaitingQueue
 {
     public function identityBase(User $user): Builder
     {
-        return Client::query()
-            ->with([
-                'identity',
-                'crole',
-                'croleLevel',
-                'agenciable',
-                'echelonable',
-                'note',
-            ])
-            ->where('is_profile_draft', false)
-            ->joinSub($this->access($user), 'va', function (JoinClause $join): void {
-                VerifierAccess::joinClientAgencyMatch($join);
-            })
-            ->select('clients.*');
+        return $this->constrainVerifierAccess(
+            Client::query()
+                ->with([
+                    'identity',
+                    'crole',
+                    'croleLevel',
+                    'agenciable',
+                    'echelonable',
+                    'note',
+                ])
+                ->where('is_profile_draft', false),
+            $user,
+        );
     }
 
     public function newIdentity(User $user): Builder
@@ -46,13 +44,13 @@ final class VerifierWaitingQueue
 
     public function activityBase(User $user): Builder
     {
-        return ClientActivity::query()
-            ->with('client.identity')
-            ->join('clients', 'client_activities.client_id', '=', 'clients.id')
-            ->joinSub($this->access($user), 'va', function (JoinClause $join): void {
-                VerifierAccess::joinClientAgencyMatch($join);
-            })
-            ->select('client_activities.*');
+        return $this->constrainVerifierAccess(
+            ClientActivity::query()
+                ->with('client.identity')
+                ->join('clients', 'client_activities.client_id', '=', 'clients.id')
+                ->select('client_activities.*'),
+            $user,
+        );
     }
 
     public function newActivity(User $user): Builder
@@ -67,25 +65,17 @@ final class VerifierWaitingQueue
 
     public function pointSubmissionBase(User $user): Builder
     {
-        $query = ClientPointSubmission::query()
-            ->with([
-                'client.identity',
-                'client.agenciable',
-                'client.echelonable',
-            ])
-            ->join('clients', 'client_point_submissions.client_id', '=', 'clients.id')
-            ->joinSub($this->access($user), 'va', function (JoinClause $join): void {
-                VerifierAccess::joinClientAgencyMatch($join);
-            })
-            ->select('client_point_submissions.*');
-
-        if ($query->getConnection()->getDriverName() === 'pgsql') {
-            $query->distinct('client_point_submissions.id');
-        } else {
-            $query->distinct();
-        }
-
-        return $query;
+        return $this->constrainVerifierAccess(
+            ClientPointSubmission::query()
+                ->with([
+                    'client.identity',
+                    'client.agenciable',
+                    'client.echelonable',
+                ])
+                ->join('clients', 'client_point_submissions.client_id', '=', 'clients.id')
+                ->select('client_point_submissions.*'),
+            $user,
+        );
     }
 
     public function newPointSubmissions(User $user): Builder
@@ -98,8 +88,14 @@ final class VerifierWaitingQueue
         return $query->where('client_point_submissions.status', PointSubmissionStatus::Submitted);
     }
 
-    private function access(User $user): Builder
+    private function constrainVerifierAccess(Builder $query, User $user): Builder
     {
-        return VerifierAccess::query()->where('user_id', $user->id);
+        return $query->whereExists(function ($sub) use ($user): void {
+            $sub->selectRaw('1')
+                ->from('verifier_accesses as va')
+                ->whereColumn('va.c_role_id', 'clients.c_role_id')
+                ->where('va.user_id', $user->id);
+            VerifierAccess::constrainMatchingClientAgency($sub, 'va');
+        });
     }
 }

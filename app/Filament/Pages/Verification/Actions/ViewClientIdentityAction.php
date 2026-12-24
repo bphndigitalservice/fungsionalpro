@@ -3,9 +3,12 @@
 namespace App\Filament\Pages\Verification\Actions;
 
 use App\Enums\Acceptance;
+use App\Enums\Verified;
 use App\Events\ClientProfileAccepted;
 use App\Events\ClientProfileRejected;
 use App\Filament\Pages\Client\ClientProfilePage;
+use App\Models\Client;
+use App\Services\ClientAccessService;
 use Closure;
 use Filament\Actions\StaticAction;
 use Filament\Forms\Components\Component;
@@ -17,6 +20,7 @@ use Filament\Forms\Get;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class ViewClientIdentityAction extends Action
 {
@@ -81,11 +85,11 @@ class ViewClientIdentityAction extends Action
 
             unset($data['is_verified']);
 
-            if ($record->is_verified !== \App\Enums\Verified::Unverified) {
+            if ($record->is_verified === Verified::Verified) {
                 $data['verification_status'] = Acceptance::Accept->value;
-            } elseif ($record->note && !empty($record->note->verifier_notes)) {
+            } elseif ($record->is_verified === Verified::Rejected || ($record->note && ! empty($record->note->verifier_notes))) {
                 $data['verification_status'] = Acceptance::Reject->value;
-                $data['verifier_note'] = $record->note->verifier_notes;
+                $data['verifier_note'] = $record->note?->verifier_notes;
             }
 
             return $data;
@@ -93,15 +97,47 @@ class ViewClientIdentityAction extends Action
 
         // Use direct closure execution without Filament process pipeline
         $this->action(function (array $data, Model $record): void {
+            $user = auth()->user();
+            abort_unless(
+                $user !== null
+                && $record instanceof Client
+                && app(ClientAccessService::class)->canAccess($user, $record),
+                403,
+            );
+
             $status = $data['verification_status'] instanceof Acceptance
                 ? $data['verification_status']
                 : Acceptance::from($data['verification_status']);
 
+            $transitioned = DB::transaction(function () use ($record, $status): bool {
+                $locked = Client::query()
+                    ->with('note')
+                    ->whereKey($record->getKey())
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($locked->is_verified !== Verified::Unverified || filled($locked->note?->verifier_notes)) {
+                    return false;
+                }
+
+                if ($status === Acceptance::Accept) {
+                    $locked->verified();
+                } else {
+                    $locked->reject();
+                }
+
+                $record->setRawAttributes($locked->getAttributes(), true);
+
+                return true;
+            });
+
+            if (! $transitioned) {
+                $this->halt();
+            }
+
             if ($status === Acceptance::Accept) {
-                $record->verified();
                 event(new ClientProfileAccepted($record));
             } else {
-                $record->reject();
                 event(new ClientProfileRejected($record, $data['verifier_note'] ?? null));
             }
 

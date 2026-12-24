@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Concerns\Client\ProfileMustComplete;
 use App\Enums\ClientCluster;
 use App\Enums\ClientStatus;
 use App\Enums\CRoleAssignation;
@@ -21,7 +20,6 @@ class Client extends Model
 {
     use HasFactory, HasUlids;
     use Notifiable;
-    use ProfileMustComplete;
 
     protected $guarded = [
         'id',
@@ -134,21 +132,13 @@ class Client extends Model
     public function reject(): void
     {
         $this->forceFill([
-            'is_verified' => Verified::Unverified,
+            'is_verified' => Verified::Rejected,
         ])->save();
     }
 
     public static function current(): ?Client
     {
-        return once(function (): ?Client {
-            $user = auth()->user();
-
-            if (is_null($user)) {
-                return null;
-            }
-
-            return static::query()->where('user_id', $user->id)->first();
-        });
+        return auth()->user()?->client;
     }
 
     public function note(): HasOne

@@ -3,8 +3,9 @@
 namespace App\Filament\Resources;
 
 // 1. Import your newly created exporter class
-use App\Filament\Exports\ActivityReportExporter;
+use App\Enums\Acceptance;
 use App\Enums\SystemRole;
+use App\Filament\Exports\ActivityReportExporter;
 use App\Filament\Resources\ActivityReportResource\Pages;
 use App\Models\ClientActivity;
 use App\Models\Client;
@@ -70,113 +71,7 @@ class ActivityReportResource extends Resource
 
     public static function getFormSchema(): array
     {
-        return [
-            Forms\Components\Section::make()
-                ->schema([
-                    Grid::make(2)
-                        ->schema([
-                            Select::make('jenis_kegiatan')
-                                ->label('Jenis Kegiatan')
-                                ->options(static::getJenisKegiatanOptions())
-                                ->live()
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
-                                ->required(fn () => Client::current()?->c_role_id == 2),
-
-                            Select::make('reg_province_id')
-                                ->label('Provinsi Pelaksanaan Kegiatan')
-                                ->options(fn () => once(fn () => RegProvince::query()->pluck('name', 'id')->all()))
-                                ->searchable()
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
-                                ->required(fn () => Client::current()?->c_role_id == 2),
-                        ]),
-
-                    TextInput::make('title')
-                        ->label('Nama Kegiatan')
-                        ->columnSpanFull()
-                        ->required(),
-
-                    Forms\Components\Fieldset::make()
-                        ->label('Waktu Pelaksanaan Kegiatan')
-                        ->schema([
-                            DatePicker::make('start_period')
-                                ->minDate('2020-01-01')
-                                ->label(fn () =>
-                                    Client::current()?->c_role_id == 1
-                                        ? 'Tanggal Mulai'
-                                        : 'Tanggal'
-                                )
-                                ->required(),
-
-                            DatePicker::make('end_period')
-                                ->minDate('2020-01-01')
-                                ->label('Selesai')
-                                ->visible(fn () => Client::current()?->c_role_id == 1)
-                                ->required(fn () => Client::current()?->c_role_id == 1),
-
-                            Forms\Components\Grid::make(2)
-                                ->visible(fn () => Client::current()?->c_role_id == 2)
-                                ->schema([
-                                    TimePicker::make('start_time')
-                                        ->label('Jam Mulai')
-                                        ->seconds(false)
-                                        ->required(),
-
-                                    TimePicker::make('end_time')
-                                        ->label('Jam Selesai')
-                                        ->seconds(false)
-                                        ->required(),
-                                ]),
-                        ])
-                        ->columns(2),
-
-                    Forms\Components\Section::make('Detail Kegiatan')
-                        ->schema([
-                            TextInput::make('activity_details.lokasi')
-                                ->label('Lokasi / Tempat Kegiatan')
-                                ->required(),
-
-                            TextInput::make('activity_details.jumlah_peserta')
-                                ->numeric()
-                                ->label('Jumlah Peserta')
-                                ->required(),
-
-                            TextInput::make('activity_details.penerima')
-                                ->label('Penerima')
-                                ->required(),
-
-                            Textarea::make('activity_details.materi')
-                                ->label(fn (Get $get) => in_array((int)$get('jenis_kegiatan'), [3, 4]) ? 'Jenis Kasus' : 'Materi')
-                                ->required(),
-                        ])
-                        ->visible(fn () => Client::current()?->c_role_id == 2),
-
-                    Textarea::make('description')
-                        ->label('Deskripsi Kegiatan')
-                        ->rows(5)
-                        ->required(),
-
-                    FileUpload::make('activity_file')
-                        ->disk('s3')
-                        ->label('Lampiran Laporan Kegiatan')
-                        ->helperText(function () {
-                            $size = config('fungsional-pro.max_upload_file_size');
-                            $baseText = "Format file: PDF | Maksimal ukuran: {$size} KB.";
-
-                            if (Client::current()?->c_role_id == 2) {
-                                return $baseText . " Lampiran terdiri dari Laporan Kegiatan, Dokumentasi Kegiatan, Surat Perintah, dan Evaluasi (jika ada).";
-                            }
-
-                            return $baseText;
-                        })
-                        ->required()
-                        ->maxFiles(1)
-                        ->acceptedFileTypes(config('fungsional-pro.accepted_document_type'))
-                        ->maxSize(config('fungsional-pro.max_upload_file_size'))
-                        ->directory('activity_file')
-                        ->visibility('private')
-                        ->downloadable(),
-                ])
-        ];
+        return ClientActivityResource::getFormSchema();
     }
 
     public static function table(Table $table): Table
@@ -203,48 +98,51 @@ class ActivityReportResource extends Resource
                     ->label('Jenis Kegiatan')
                     ->searchable()
                     ->sortable()
-                    ->visible(fn () => Client::current()?->c_role_id == 2)
-                    ->formatStateUsing(fn ($state) => static::getJenisKegiatanOptions()[(int)$state] ?? '-'),
+                    ->toggleable()
+                    ->placeholder('-')
+                    ->formatStateUsing(fn ($state) => $state !== null ? (static::getJenisKegiatanOptions()[(int) $state] ?? '-') : '-'),
 
                 TextColumn::make('regProvince.name')
                     ->label('Provinsi')
                     ->searchable()
                     ->sortable()
-                    ->visible(fn () => Client::current()?->c_role_id == 2)
+                    ->toggleable()
                     ->placeholder('-'),
 
                 TextColumn::make('start_period')
-                    ->label(fn () =>
-                        Client::current()?->c_role_id == 1
-                            ? 'Tanggal Mulai'
-                            : 'Tanggal')
+                    ->label('Tanggal Mulai')
                     ->date()
                     ->sortable(),
 
                 TextColumn::make('end_period')
                     ->label('Tanggal Selesai')
                     ->date()
-                    ->visible(fn () => Client::current()?->c_role_id == 1),
+                    ->toggleable()
+                    ->placeholder('-'),
 
                 TextColumn::make('jam')
                     ->label('Jam')
-                    ->getStateUsing(fn ($record) =>
-                        $record->start_time . ' - ' . $record->end_time
-                    )
-                    ->visible(fn () => Client::current()?->c_role_id == 2),
+                    ->getStateUsing(fn ($record) => ($record->start_time && $record->end_time)
+                        ? $record->start_time.' - '.$record->end_time
+                        : null)
+                    ->toggleable()
+                    ->placeholder('-'),
 
                 TextColumn::make('activity_details.lokasi')
                     ->label('Lokasi')
-                    ->visible(fn () => Client::current()?->c_role_id == 2)
+                    ->toggleable()
+                    ->placeholder('-')
                     ->wrap(),
 
                 TextColumn::make('activity_details.jumlah_peserta')
                     ->label('Peserta')
-                    ->visible(fn () => Client::current()?->c_role_id == 2),
+                    ->toggleable()
+                    ->placeholder('-'),
 
                 TextColumn::make('activity_details.penerima')
                     ->label('Penerima')
-                    ->visible(fn () => Client::current()?->c_role_id == 2)
+                    ->toggleable()
+                    ->placeholder('-')
                     ->wrap(),
 
                 TextColumn::make('activity_details.materi')
@@ -252,7 +150,8 @@ class ActivityReportResource extends Resource
                     ->wrap()
                     ->limit(100)
                     ->tooltip(fn ($record) => $record->activity_details['materi'] ?? null)
-                    ->visible(fn () => Client::current()?->c_role_id == 2),
+                    ->toggleable()
+                    ->placeholder('-'),
 
                 TextColumn::make('description')
                     ->label('Deskripsi Kegiatan')
@@ -267,13 +166,11 @@ class ActivityReportResource extends Resource
                             return '-';
                         }
 
-                        if (is_null($record->is_verified)) {
-                            return 'Sedang Diverifikasi';
-                        }
-
-                        return $record->is_verified
-                            ? 'Terverifikasi'
-                            : 'Ditolak';
+                        return match ($record->is_verified) {
+                            Acceptance::Accept => 'Terverifikasi',
+                            Acceptance::Reject => 'Ditolak',
+                            default => 'Sedang Diverifikasi',
+                        };
                     })
                     ->badge()
                     ->color(function ($record) {
@@ -281,30 +178,24 @@ class ActivityReportResource extends Resource
                             return 'gray';
                         }
 
-                        if (is_null($record->is_verified)) {
-                            return 'gray';
-                        }
-
-                        return $record->is_verified
-                            ? 'success'
-                            : 'danger';
+                        return match ($record->is_verified) {
+                            Acceptance::Accept => 'success',
+                            Acceptance::Reject => 'danger',
+                            default => 'gray',
+                        };
                     })
                     ->tooltip(function ($record) {
-                        if ($record?->is_verified === false) {
-                            return "Alasan Penolakan: {$record->verification_note}";
-                        } if ($record?->is_verified === true) {
-                            return "Kegiatan telah diverifikasi";
-                        } if (is_null($record?->is_verified)) {
-                            return "Menunggu verifikasi";
-                        }
-                        return null;
+                        return match ($record?->is_verified) {
+                            Acceptance::Reject => "Alasan Penolakan: {$record->verification_note}",
+                            Acceptance::Accept => 'Kegiatan telah diverifikasi',
+                            null => 'Menunggu verifikasi',
+                        };
                     }),
             ])
             ->filters([
                 SelectFilter::make('jenis_kegiatan')
                     ->label('Jenis Kegiatan')
-                    ->options(static::getJenisKegiatanOptions())
-                    ->visible(fn () => Client::current()?->c_role_id == 2),
+                    ->options(static::getJenisKegiatanOptions()),
 
                 Filter::make('tahun_kegiatan')
                     ->form([
@@ -330,7 +221,6 @@ class ActivityReportResource extends Resource
                 ExportAction::make('export_all')
                     ->label('Ekspor Pelaporan Kegiatan')
                     ->exporter(ActivityReportExporter::class)
-                    ->modifyQueryUsing(fn (Builder $query) => static::getEloquentQuery())
                     ->color('success')
                     ->button()
                     ->icon('heroicon-m-arrow-down-tray'),
@@ -338,7 +228,8 @@ class ActivityReportResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make()->label('Lihat Detail')->modalHeading('Detail Kegiatan'),
                 MediaAction::make()
-                    ->media(fn(Model $record) => Storage::temporaryUrl($record->activity_file, now()->addMinutes(10)))
+                    ->media(fn (Model $record) => Storage::disk('s3')->temporaryUrl($record->activity_file, now()->addMinutes(10)))
+                    ->visible(fn (Model $record) => filled($record->activity_file))
                     ->label('Lampiran Laporan Kegiatan'),
             ])
             ->bulkActions([

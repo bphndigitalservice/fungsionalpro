@@ -8,12 +8,24 @@ use App\Models\RegProvinceEchelon1;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
-use Filament\Support\Contracts\HasLabel;
+use Illuminate\Database\Eloquent\Builder;
 use OpenSpout\Common\Entity\Style\Style;
 
 class ClientExporter extends Exporter
 {
     protected static ?string $model = Client::class;
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        return $query->with([
+            'identity',
+            'crole',
+            'croleLevel',
+            'point',
+            'agenciable',
+            'echelonable',
+        ]);
+    }
 
     public static function getColumns(): array
     {

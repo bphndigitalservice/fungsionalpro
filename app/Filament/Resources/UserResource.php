@@ -14,6 +14,7 @@ use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
@@ -38,7 +39,7 @@ class UserResource extends Resource
 
     public static function syncClientForUser(User $user, array $clientData): void
     {
-        $user->loadMissing('roles');
+        $user->load('roles');
 
         if (! $user->hasSystemRole(SystemRole::Client)) {
             return;
@@ -64,7 +65,13 @@ class UserResource extends Resource
                         Forms\Components\Select::make('roles')
                             ->label(__('labels.form.user.fields.role'))
                             ->multiple()
-                            ->relationship('roles', 'name')
+                            ->relationship(
+                                'roles',
+                                'name',
+                                modifyQueryUsing: fn (Builder $query): Builder => auth()->user()?->isSuperAdmin()
+                                    ? $query
+                                    : $query->where('name', '!=', SystemRole::SuperAdmin->value),
+                            )
                             ->preload(true)
                             ->live()
                             ->required(),
@@ -156,7 +163,8 @@ class UserResource extends Resource
             ->actions([
                 Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
-                InviteAction::make(),
+                InviteAction::make()
+                    ->authorize(fn (User $record): bool => auth()->user()?->can('update', $record) ?? false),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

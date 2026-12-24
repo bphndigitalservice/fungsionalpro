@@ -28,7 +28,7 @@ class MinioFileEntry extends Entry
         }
 
         $disk = $this->evaluate($this->disk);
-        $storage = $disk ? Storage::disk($disk) : Storage::disk();
+        $storage = Storage::disk($disk ?: 's3');
 
         return $storage->temporaryUrl($path, now()->addMinutes(10));
     }

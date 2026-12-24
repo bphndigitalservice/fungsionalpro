@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ClientCluster;
 use App\Enums\UkomApplicationStatus;
 use App\Models\RegDepartment;
 use App\Models\RegProvince;
@@ -49,21 +50,30 @@ final class UkomApplicationService
 
     public function forward(User $actor, UkomApplication $application): UkomApplication
     {
-        abort_unless($this->access->canForward($actor, $application), 403);
+        $updated = DB::transaction(function () use ($actor, $application): UkomApplication {
+            $locked = UkomApplication::query()
+                ->whereKey($application->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $application->forceFill([
-            'status' => UkomApplicationStatus::PendingAdmin,
-            'instansi_reviewed_by' => $actor->id,
-            'instansi_reviewed_at' => now(),
-            'rejection_reason' => null,
-        ])->save();
+            abort_unless($this->access->canForward($actor, $locked), 403);
 
-        $application->user->notify(new UkomApplicationStatusNotification(
-            $application,
+            $locked->forceFill([
+                'status' => UkomApplicationStatus::PendingAdmin,
+                'instansi_reviewed_by' => $actor->id,
+                'instansi_reviewed_at' => now(),
+                'rejection_reason' => null,
+            ])->save();
+
+            return $locked->fresh(['user']);
+        });
+
+        $updated->user?->notify(new UkomApplicationStatusNotification(
+            $updated,
             UkomApplicationStatus::PendingAdmin,
         ));
 
-        return $application->fresh();
+        return $updated;
     }
 
     public function reject(User $actor, UkomApplication $application, string $reason): UkomApplication
@@ -76,45 +86,63 @@ final class UkomApplicationService
             ]);
         }
 
-        $asInstansi = $this->access->canForward($actor, $application);
-        $asAdmin = $this->access->canFinalDecide($actor, $application);
+        $updated = DB::transaction(function () use ($actor, $application, $reason): UkomApplication {
+            $locked = UkomApplication::query()
+                ->whereKey($application->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        abort_unless($asInstansi || $asAdmin, 403);
+            $asInstansi = $this->access->canForward($actor, $locked);
+            $asAdmin = $this->access->canFinalDecide($actor, $locked);
 
-        $application->forceFill([
-            'status' => UkomApplicationStatus::Rejected,
-            'rejection_reason' => $reason,
-            ...($asInstansi && $application->status === UkomApplicationStatus::PendingInstansi
-                ? ['instansi_reviewed_by' => $actor->id, 'instansi_reviewed_at' => now()]
-                : ['admin_reviewed_by' => $actor->id, 'admin_reviewed_at' => now()]),
-        ])->save();
+            abort_unless($asInstansi || $asAdmin, 403);
 
-        $application->user->notify(new UkomApplicationStatusNotification(
-            $application,
+            $locked->forceFill([
+                'status' => UkomApplicationStatus::Rejected,
+                'rejection_reason' => $reason,
+                ...($asInstansi && $locked->status === UkomApplicationStatus::PendingInstansi
+                    ? ['instansi_reviewed_by' => $actor->id, 'instansi_reviewed_at' => now()]
+                    : ['admin_reviewed_by' => $actor->id, 'admin_reviewed_at' => now()]),
+            ])->save();
+
+            return $locked->fresh(['user']);
+        });
+
+        $updated->user?->notify(new UkomApplicationStatusNotification(
+            $updated,
             UkomApplicationStatus::Rejected,
             $reason,
         ));
 
-        return $application->fresh();
+        return $updated;
     }
 
     public function accept(User $actor, UkomApplication $application): UkomApplication
     {
-        abort_unless($this->access->canFinalDecide($actor, $application), 403);
+        $updated = DB::transaction(function () use ($actor, $application): UkomApplication {
+            $locked = UkomApplication::query()
+                ->whereKey($application->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $application->forceFill([
-            'status' => UkomApplicationStatus::Accepted,
-            'admin_reviewed_by' => $actor->id,
-            'admin_reviewed_at' => now(),
-            'rejection_reason' => null,
-        ])->save();
+            abort_unless($this->access->canFinalDecide($actor, $locked), 403);
 
-        $application->user->notify(new UkomApplicationStatusNotification(
-            $application,
+            $locked->forceFill([
+                'status' => UkomApplicationStatus::Accepted,
+                'admin_reviewed_by' => $actor->id,
+                'admin_reviewed_at' => now(),
+                'rejection_reason' => null,
+            ])->save();
+
+            return $locked->fresh(['user']);
+        });
+
+        $updated->user?->notify(new UkomApplicationStatusNotification(
+            $updated,
             UkomApplicationStatus::Accepted,
         ));
 
-        return $application->fresh();
+        return $updated;
     }
 
     private function persistApplication(User $user, array $data, UkomApplicationStatus $status): UkomApplication
@@ -122,6 +150,7 @@ final class UkomApplicationService
         $open = UkomApplication::query()
             ->where('user_id', $user->id)
             ->open()
+            ->lockForUpdate()
             ->first();
 
         if ($open && $open->status !== UkomApplicationStatus::Draft) {
@@ -155,6 +184,12 @@ final class UkomApplicationService
                 : $snapshot['agency_id'],
             'claims_new_degree' => (bool) ($data['claims_new_degree'] ?? false),
         ];
+
+        if (blank($payload['nip']) || blank($payload['nama'])) {
+            throw ValidationException::withMessages([
+                'nip' => 'NIP dan Nama wajib tersedia pada profil Anda.',
+            ]);
+        }
 
         if ($status === UkomApplicationStatus::PendingInstansi) {
             if (empty($payload['target_c_role_id'])) {
@@ -196,7 +231,19 @@ final class UkomApplicationService
      */
     private function syncDocuments(UkomApplication $application, array $documentsByTypeId): void
     {
+        $allowedTypeIds = UkomDocumentType::query()
+            ->where('pack', $application->pack())
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
         foreach ($documentsByTypeId as $typeId => $path) {
+            if (! in_array((int) $typeId, $allowedTypeIds, true)) {
+                throw ValidationException::withMessages([
+                    'documents' => 'Jenis dokumen tidak valid untuk kategori pengajuan ini.',
+                ]);
+            }
+
             if (is_array($path)) {
                 $path = $path[0] ?? null;
             }
@@ -248,12 +295,7 @@ final class UkomApplicationService
 
     private function agencyModel(string $type): string
     {
-        return match ($type) {
-            'central' => RegDepartment::class,
-            'local_province' => RegProvince::class,
-            'local_regency' => RegRegency::class,
-            default => RegDepartment::class,
-        };
+        return (ClientCluster::tryFrom($type) ?? ClientCluster::Central)->agencyModel();
     }
 
     private function assertCanFill(User $user): void

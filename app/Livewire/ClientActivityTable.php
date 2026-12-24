@@ -3,22 +3,28 @@
 namespace App\Livewire;
 
 use App\Enums\Acceptance;
+use App\Models\Client;
 use App\Models\ClientActivity;
+use App\Services\ClientAccessService;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 class ClientActivityTable extends TableWidget
 {
-    protected ?Model $record = null;
+    public ?Client $record = null;
 
     protected static ?string $heading = 'Daftar Kegiatan';
 
-    public function mount(Model $record): void
+    public function mount(?Client $record = null): void
     {
+        if ($record !== null) {
+            $user = auth()->user();
+            abort_unless($user !== null && app(ClientAccessService::class)->canAccess($user, $record), 403);
+        }
+
         $this->record = $record;
     }
 
@@ -72,14 +78,14 @@ class ClientActivityTable extends TableWidget
                     ->label('Materi')
                     ->wrap()
                     ->limit(100)
-                    ->tooltip(fn ($record) => $record->description)
+                    ->tooltip(fn ($record) => $record->activity_details['materi'] ?? null)
                     ->visible(fn () => $this->record?->c_role_id == 2),
 
                 TextColumn::make('description')
                     ->label('Deskripsi Kegiatan')
                     ->wrap()
                     ->limit(100)
-                    ->tooltip(fn ($record) => $record->description),
+                    ->tooltip(fn ($record) => $record->activity_details['materi'] ?? null),
 
                 TextColumn::make('is_verified')
                     ->label('Status Verifikasi')
