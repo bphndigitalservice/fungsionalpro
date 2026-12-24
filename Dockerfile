@@ -76,8 +76,8 @@ SHELL ["/bin/sh", "-eou", "pipefail", "-c"]
 RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime \
   && echo ${TZ} > /etc/timezone
 
-ARG IPE_VERSION=2.10.20
-ARG IPE_SHA256=d1eaf1a8a57fd36647ab46d55a781d49d3929aeaad038a1734793d3d21467de7
+ARG IPE_VERSION=2.13.4
+ARG IPE_SHA256=2f9a863fcf606b8180893334724f6bd5cb1581fbbe168d433432334d250b3161
 
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/download/${IPE_VERSION}/install-php-extensions /usr/local/bin/
 
