@@ -1,3 +1,26 @@
+# [0.23.0](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.22.0...v0.23.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ak:** store skp2ak conversions as jsonb for verifier DISTINCT ([36ca632](https://github.com/bphndigitalservice/fungsionalpro/commit/36ca632eb14238f42162eeeb6a654cc3de6a5dbf))
+* **docker:** upgrade install-php-extensions to 2.13.4 for phpredis 6.4 ([97ea660](https://github.com/bphndigitalservice/fungsionalpro/commit/97ea66011899a02542ef43c12cddb7050a5e4ef8))
+* **docker:** use numeric uid:gid in COPY --link --chown instructions ([2d3e95f](https://github.com/bphndigitalservice/fungsionalpro/commit/2d3e95f06c55503aca8df0f3afbd9232bb8340ae))
+* **profile:** stop 500 on profile page after saving draft with file uploads ([cef9042](https://github.com/bphndigitalservice/fungsionalpro/commit/cef904232f2423816d8f2b76cb48d7f91602572e)), closes [#1](https://github.com/bphndigitalservice/fungsionalpro/issues/1)
+* **security:** update Composer and npm dependencies to resolve advisories ([c7f2ca2](https://github.com/bphndigitalservice/fungsionalpro/commit/c7f2ca252301dcfe3dfe884f8bc529afc76b3c10))
+* **skp2ak:** final review — normalize floats, tests, ValidationException ([6b49126](https://github.com/bphndigitalservice/fungsionalpro/commit/6b49126b8b57c1980b8bcf3f32cc82173343b321))
+
+
+### Features
+
+* **db:** add and backfill x_skp2ak_conversions JSON ([f4af15b](https://github.com/bphndigitalservice/fungsionalpro/commit/f4af15ba5aaaad7b56b860b5ce44e649fe12a14a))
+* **filament:** allow configured c_roles to skip client verification gate ([24d1f25](https://github.com/bphndigitalservice/fungsionalpro/commit/24d1f252b81acdee49aa3997f0dcb46db23c99a4))
+* **filament:** repeater for multiple SKP2AK conversion pairs ([41af94a](https://github.com/bphndigitalservice/fungsionalpro/commit/41af94ae3b01b21aefc887e519c147bc37f28560))
+* import December JF workbooks by uploader jabatan ([587836b](https://github.com/bphndigitalservice/fungsionalpro/commit/587836b4ba492ae07761a8689fcb576f56a50b8d))
+* show the next action on the dashboard ([fd7c1af](https://github.com/bphndigitalservice/fungsionalpro/commit/fd7c1afdbd1e2051eb2a4ecbaea1fdd62c3208ad))
+* **support:** add Skp2akConversions normalize and legacy helpers ([84e4b97](https://github.com/bphndigitalservice/fungsionalpro/commit/84e4b97b98a162af68eb6312ecf8becaadc2650d))
+* upgrade to Laravel 13 and resolve critical security and quality issues ([ca4a98d](https://github.com/bphndigitalservice/fungsionalpro/commit/ca4a98db02e7e11b725c3a901d35aff830c9da19))
+
 # [0.22.0](https://github.com/bphndigitalservice/fungsionalpro/compare/v0.21.0...v0.22.0) (2026-09-08)
 
 
